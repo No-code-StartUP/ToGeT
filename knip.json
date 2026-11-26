@@ -21,7 +21,7 @@
 		"apps/api": {
 			"entry": ["test/**/*.ts"],
 			"project": ["src/**/*.ts", "test/**/*.ts"],
-			"ignoreDependencies": ["cloudflare", "@orpc/client"]
+			"ignoreDependencies": ["cloudflare"]
 		},
 		"packages/contract": {
 			"project": ["src/**/*.ts"]

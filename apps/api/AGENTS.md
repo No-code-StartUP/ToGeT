@@ -10,8 +10,7 @@ Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contrac
 ## 구조
 
 파일 목록이 아니라 역할입니다. `routers/`와 `test/` 아래 파일은 도메인에 따라
-바뀝니다(템플릿에는 복사용 샘플 `todo` 네임스페이스가 들어 있고, 이후
-삭제합니다).
+바뀝니다.
 
 ```
 src/index.ts         Hono 앱 + RPC/OpenAPI 핸들러 (Workers용 default export)
