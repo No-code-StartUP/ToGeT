@@ -1,3 +1,4 @@
+import { useFlow } from "@stackflow/react";
 import { useState } from "react";
 import {
 	PartyCard,
@@ -5,30 +6,26 @@ import {
 	partyCategoryLabels,
 	usePartiesQuery,
 } from "@/entities/party";
-import { cn } from "@/shared/lib";
-import { Button, Skeleton, sortArrowIcon } from "@/shared/ui";
+import { Chip, Skeleton, SortLabel } from "@/shared/ui";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
 
-/** 목적별 필터와 우리 동네 모임팟 목록. */
+/** 목적별 필터와 우리 동네 모임팟 목록. 모임을 누르면 모임장과의 대화방이 열립니다. */
 export function PartyFeed() {
+	const { push } = useFlow();
 	const [category, setCategory] = useState<PartyCategory>();
 	const { data: parties, isPending, isError } = usePartiesQuery(category);
 
 	return (
 		<div className="flex flex-col gap-4">
 			<fieldset className="flex gap-2 overflow-x-auto" aria-label="목적별 모임">
-				<CategoryChip selected={!category} onClick={() => setCategory(undefined)}>
+				<Chip selected={!category} onClick={() => setCategory(undefined)}>
 					전체
-				</CategoryChip>
+				</Chip>
 				{categories.map(([value, label]) => (
-					<CategoryChip
-						key={value}
-						selected={category === value}
-						onClick={() => setCategory(value)}
-					>
+					<Chip key={value} selected={category === value} onClick={() => setCategory(value)}>
 						{label}
-					</CategoryChip>
+					</Chip>
 				))}
 			</fieldset>
 
@@ -37,10 +34,7 @@ export function PartyFeed() {
 					<h2 id="party-feed-title" className="text-lg leading-[25px] font-bold">
 						우리 동네 모임팟
 					</h2>
-					<span className="flex items-center gap-0.5 text-xs leading-[17px] text-muted-foreground">
-						거리순
-						<img src={sortArrowIcon} alt="" width={12} height={12} />
-					</span>
+					<SortLabel />
 				</div>
 
 				{isPending ? (
@@ -57,28 +51,18 @@ export function PartyFeed() {
 						아직 열린 모임팟이 없어요.
 					</p>
 				) : (
-					parties.map((party) => <PartyCard key={party.id} party={party} />)
+					parties.map((party) => (
+						<button
+							key={party.id}
+							type="button"
+							className="rounded-2xl text-left transition-transform active:scale-[0.99]"
+							onClick={() => push("ChatPage", { partyId: party.id })}
+						>
+							<PartyCard party={party} />
+						</button>
+					))
 				)}
 			</section>
 		</div>
-	);
-}
-
-function CategoryChip({
-	selected,
-	className,
-	...props
-}: { selected: boolean } & React.ComponentProps<typeof Button>) {
-	return (
-		<Button
-			size="sm"
-			aria-pressed={selected}
-			className={cn(
-				"h-auto shrink-0 rounded-lg px-2.5 py-[5px] text-xs leading-[17px] font-medium",
-				!selected && "bg-card text-muted-foreground hover:bg-card/70",
-				className,
-			)}
-			{...props}
-		/>
 	);
 }

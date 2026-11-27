@@ -1,6 +1,10 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { chatContract } from "./chat";
+import { facilityContract } from "./facility";
 import { partyContract } from "./party";
+import { postContract } from "./post";
+import { recordContract } from "./record";
 
 /**
  * The single source of truth for the API: every procedure's path, input and
@@ -12,7 +16,36 @@ export const contract = {
 		.route({ method: "GET", path: "/health", summary: "Health check", tags: ["system"] })
 		.output(z.object({ status: z.literal("ok") })),
 	party: partyContract,
+	facility: facilityContract,
+	post: postContract,
+	record: recordContract,
+	chat: chatContract,
 };
 
 export type Contract = typeof contract;
-export { type Party, type PartyCategory, partyCategorySchema, partySchema } from "./party";
+export {
+	type ChatMessage,
+	type ChatRoom,
+	chatMessageSchema,
+	chatRoomSchema,
+	chatSendInputSchema,
+} from "./chat";
+export { type Facility, facilitySchema } from "./facility";
+export {
+	type Party,
+	type PartyCategory,
+	type PartyCreateInput,
+	partyCategorySchema,
+	partyCreateInputSchema,
+	partySchema,
+} from "./party";
+export { type Post, type PostCategory, postCategorySchema, postSchema } from "./post";
+export {
+	type RecordOverview,
+	type Review,
+	recordOverviewSchema,
+	reviewCreateInputSchema,
+	reviewSchema,
+	type Visit,
+	visitSchema,
+} from "./record";

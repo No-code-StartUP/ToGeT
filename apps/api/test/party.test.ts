@@ -1,19 +1,7 @@
-import { env } from "cloudflare:workers";
-import type { Contract } from "@app/contract";
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createDb, schema } from "../src/db";
-import app from "../src/index";
-
-// The same typed client apps/web uses, wired straight into the Worker.
-const client: ContractRouterClient<Contract> = createORPCClient(
-	new RPCLink({
-		url: "http://test.local/api/rpc",
-		fetch: async (request) => app.fetch(request, env),
-	}),
-);
+import { schema } from "../src/db";
+import { client, db } from "./client";
 
 const base = {
 	hostName: "테스터",
@@ -24,37 +12,77 @@ const base = {
 };
 
 beforeAll(async () => {
-	await createDb(env.DB)
-		.insert(schema.parties)
-		.values([
-			{
-				...base,
-				id: "older",
-				title: "배드민턴",
-				category: "sports",
-				tags: ["초보 환영"],
-				createdAt: "2026-11-24T00:00:00.000Z",
-			},
-			{
-				...base,
-				id: "newer",
-				title: "토익 스터디",
-				category: "study",
-				tags: [],
-				createdAt: "2026-11-24T01:00:00.000Z",
-			},
-		]);
+	await db.insert(schema.facilities).values({
+		id: "fac-1",
+		name: "구민체육관 배드민턴장",
+		category: "sports",
+		area: "행신동",
+		access: "도보 6분",
+	});
+	await db.insert(schema.parties).values([
+		{
+			...base,
+			id: "older",
+			title: "배드민턴",
+			category: "sports",
+			tags: ["초보 환영"],
+			createdAt: "2026-11-24T00:00:00.000Z",
+		},
+		{
+			...base,
+			id: "newer",
+			title: "토익 스터디",
+			category: "study",
+			tags: [],
+			createdAt: "2026-11-24T01:00:00.000Z",
+		},
+	]);
 });
+
+const input = {
+	title: "같이 배드민턴 쳐요",
+	category: "sports" as const,
+	facilityId: "fac-1",
+	description: "처음이신 분도 환영해요",
+	startsAt: "2026-11-30T04:00:00.000Z",
+	endsAt: "2026-11-30T09:00:00.000Z",
+	capacity: 4,
+	tags: ["배드민턴"],
+};
 
 describe("party API", () => {
 	it("lists parties newest first with tags parsed", async () => {
 		const list = await client.party.list({});
-		expect(list.map((p) => p.id)).toEqual(["newer", "older"]);
-		expect(list[1]).toMatchObject({ tags: ["초보 환영"], memberCount: 1 });
+		expect(list.slice(-2).map((p) => p.id)).toEqual(["newer", "older"]);
+		expect(list.at(-1)).toMatchObject({ tags: ["초보 환영"], memberCount: 1 });
 	});
 
 	it("filters by category", async () => {
-		const list = await client.party.list({ category: "sports" });
-		expect(list.map((p) => p.id)).toEqual(["older"]);
+		const list = await client.party.list({ category: "study" });
+		expect(list.map((p) => p.id)).toEqual(["newer"]);
+	});
+
+	it("creates a party at the chosen facility as me", async () => {
+		const party = await client.party.create(input);
+		expect(party).toMatchObject({
+			title: input.title,
+			hostName: "나",
+			place: "구민체육관 배드민턴장",
+			facilityId: "fac-1",
+			memberCount: 1,
+			tags: ["배드민턴"],
+		});
+		const list = await client.party.list({});
+		expect(list[0]?.id).toBe(party.id);
+	});
+
+	it("returns NOT_FOUND for an unknown facility", async () => {
+		const [error] = await safe(client.party.create({ ...input, facilityId: "missing" }));
+		expect(isDefinedError(error) && error.code).toBe("NOT_FOUND");
+	});
+
+	it("rejects an end time before the start time", async () => {
+		const [error] = await safe(client.party.create({ ...input, endsAt: input.startsAt }));
+		expect(error).toMatchObject({ code: "BAD_REQUEST" });
 	});
 });

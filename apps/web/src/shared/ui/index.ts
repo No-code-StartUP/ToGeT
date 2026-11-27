@@ -17,6 +17,7 @@ export {
 	CardHeader,
 	CardTitle,
 } from "./card";
+export { Chip } from "./chip";
 export {
 	Dialog,
 	DialogClose,
@@ -49,7 +50,7 @@ export {
 // Figma에서 내보낸 브랜드 로고와 아이콘(URL). `<img src={...} width height>`로 씁니다.
 export { default as circlePlusIcon } from "./icons/circle-plus.svg";
 export { default as locationStarIcon } from "./icons/location-star.svg";
-export { default as sortArrowIcon } from "./icons/sort-arrow.svg";
+export { default as sparkleIcon } from "./icons/sparkle.svg";
 export { default as togetLogo } from "./icons/toget-logo.svg";
 export { Input } from "./input";
 export {
@@ -66,6 +67,7 @@ export {
 } from "./select";
 export { Separator } from "./separator";
 export { Skeleton } from "./skeleton";
+export { SortLabel } from "./sort-label";
 export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "./tabs";
 export { Textarea } from "./textarea";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
