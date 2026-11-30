@@ -185,7 +185,8 @@ size="secondary"`를 씁니다. 아직 클래스를 직접 쓰는 곳(리뷰 버
 |---|---|
 | `PartyCard` | 첫 줄 "모집 중 · n/m명"(11 bold)과 "작성자 · 상대시간", 제목(17 bold), 일정·장소(12 흐림), 태그 배지 |
 | `PostCard` | 분류(11 bold `text-brand/50`), 제목(16 bold), 본문 한 줄 잘림, "작성자 · 시간"과 "공감 n · 댓글 n" |
-| `FacilityOption` | 라디오 카드. 고르면 `border-brand`. 이름(14 bold) + "동네 · 가는 법 · 특징" |
+| `FacilityOption` | 라디오 카드. 고르면 `border-brand`. 이름(14 bold) + "동네 · 가는 법 · 유형" + "최대 N명 · 요금 · 평일 시간"(12, `text-foreground/70`) |
+| `FacilityInfo` | 시설 이용 정보 카드(`rounded-2xl bg-card p-4`). 이름 · 주소, 이름표(62px)+값 줄들, `bg-secondary` 보조 버튼 두 개(예약·안내 페이지 / 전화), 맨 아래 11px 안내문 |
 | `VisitRow` | 52px 사진 자리 + 이름(14 medium) + "MM.DD · 메모" + 오른쪽 화살표 |
 | `MessageBubble` | 내 메시지는 오른쪽 `bg-brand` 흰 글자, 상대는 왼쪽 `bg-card`. 최대 너비 290px, `rounded-2xl px-3.5 py-3`, 옆에 "오후 3:20" |
 | 통계 카드 | `grid-cols-3 rounded-2xl bg-card p-4`, 값 18 bold 위 / 이름 11 아래 |

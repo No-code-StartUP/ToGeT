@@ -6,10 +6,11 @@ import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { Fragment, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { type ChatRoom, MessageBubble, useChatRoomQuery } from "@/entities/chat";
+import { FacilityInfo, useFacilityQuery } from "@/entities/facility";
 import { formatPartyDay } from "@/entities/party";
 import { MessageComposer } from "@/features/chat/send";
 import { dayjs } from "@/shared/lib";
-import { Chip, Skeleton } from "@/shared/ui";
+import { Chip, Dialog, DialogContent, DialogTitle, DialogTrigger, Skeleton } from "@/shared/ui";
 
 const comingSoon = () => toast("곧 쓸 수 있어요");
 
@@ -71,25 +72,30 @@ function ChatThread({ room }: { room: ChatRoom }) {
 
 	return (
 		<div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6">
-			<button
-				type="button"
-				onClick={comingSoon}
-				className="flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left"
-			>
-				<div className="size-[52px] shrink-0 rounded-xl bg-[#dcdcdc]" aria-hidden />
-				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-					<span className="truncate text-[15px] leading-[21px] font-medium">{party.place}</span>
-					<span className="truncate text-xs leading-[17px] text-muted-foreground">
-						{formatPartyDay(party.startsAt)} {dayjs(party.startsAt).format("HH:mm")} ·{" "}
-						{party.memberCount}명 · {party.title}
-					</span>
-				</div>
-				<ChevronRight
-					className="size-[18px] shrink-0 text-muted-foreground"
-					strokeWidth={1.8}
-					aria-hidden
-				/>
-			</button>
+			<Dialog>
+				<DialogTrigger
+					aria-label="모임 장소 이용 정보 보기"
+					className="flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left"
+				>
+					<div className="size-[52px] shrink-0 rounded-xl bg-[#dcdcdc]" aria-hidden />
+					<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+						<span className="truncate text-[15px] leading-[21px] font-medium">{party.place}</span>
+						<span className="truncate text-xs leading-[17px] text-muted-foreground">
+							{formatPartyDay(party.startsAt)} {dayjs(party.startsAt).format("HH:mm")} ·{" "}
+							{party.memberCount}명 · {party.title}
+						</span>
+					</div>
+					<ChevronRight
+						className="size-[18px] shrink-0 text-muted-foreground"
+						strokeWidth={1.8}
+						aria-hidden
+					/>
+				</DialogTrigger>
+				<DialogContent className="max-h-[85dvh] overflow-y-auto bg-background p-3">
+					<DialogTitle className="sr-only">모임 장소 이용 정보</DialogTitle>
+					<PlaceInfo facilityId={party.facilityId} />
+				</DialogContent>
+			</Dialog>
 
 			<ol className="flex flex-col gap-4">
 				{room.messages.map((message, i) => {
@@ -135,4 +141,14 @@ function ChatThread({ room }: { room: ChatRoom }) {
 			<div ref={bottomRef} />
 		</div>
 	);
+}
+
+/** 모임 장소(공공시설)의 운영 시간·요금·예약 링크. */
+function PlaceInfo({ facilityId }: { facilityId: string | null }) {
+	const { data, isPending, isError } = useFacilityQuery(facilityId);
+	if (!facilityId || isError) {
+		return <p className="p-4 text-sm text-muted-foreground">장소 정보를 불러오지 못했어요.</p>;
+	}
+	if (isPending) return <Skeleton className="h-[260px] rounded-2xl bg-card" />;
+	return <FacilityInfo facility={data} />;
 }

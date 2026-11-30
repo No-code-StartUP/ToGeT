@@ -1,3 +1,4 @@
+import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { app, clientAs, createUser, testEnv } from "./client";
 import { insertFacility } from "./fixtures";
@@ -13,6 +14,15 @@ beforeAll(async () => {
 		type: "배드민턴장",
 		lat: 37.6314,
 		sport: "badminton",
+		capacity: 8,
+		isPaid: true,
+		fee: "(평일)10000+(주말)12000",
+		feeUnitHours: 2,
+		weekdayHours: "09:00–18:00",
+		closedDays: "매주 월요일",
+		homepage: "https://yeyak.goyang.go.kr/",
+		phone: "031-000-0000",
+		applyMethod: "인터넷",
 	});
 	await insertFacility("library", {
 		name: "행신도서관 동아리실",
@@ -59,6 +69,27 @@ describe("facility API", () => {
 		expect(all[0]).toMatchObject({ id: "parking", area: "고양시 덕양구", category: null });
 		const study = await clientAs(meId).facility.list({ category: "study" });
 		expect(study.map((f) => f.id)).toEqual(["library"]);
+	});
+
+	it("keeps only places big enough for the party (unknown capacity stays)", async () => {
+		const list = await clientAs(meId).facility.list({ category: "sports", minCapacity: 10 });
+		expect(list.map((f) => f.id)).toEqual(["far"]);
+	});
+
+	it("returns one facility with hours, fee, capacity and links", async () => {
+		expect(await clientAs(meId).facility.get({ id: "near" })).toMatchObject({
+			name: "가까운 배드민턴장",
+			capacity: 8,
+			feeText: "평일 10,000원 / 주말 12,000원 (2시간 기준)",
+			weekdayHours: "09:00–18:00",
+			closedDays: "매주 월요일",
+			homepage: "https://yeyak.goyang.go.kr/",
+			phone: "031-000-0000",
+			access: "도보 3분",
+		});
+		expect((await clientAs(meId).facility.get({ id: "far" })).feeText).toBe("무료");
+		const [error] = await safe(clientAs(meId).facility.get({ id: "missing" }));
+		expect(isDefinedError(error) && error.code).toBe("NOT_FOUND");
 	});
 
 	it("searches names, buildings and types", async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	classify,
 	normalizeType,
+	normalizeUrl,
 	parseCoordinates,
 	type RawFacilityRow,
 	splitRegion,
@@ -18,6 +19,7 @@ const raw = (overrides: Partial<RawFacilityRow> = {}): RawFacilityRow => ({
 	주말운영시작시각: "",
 	주말운영종료시각: "",
 	유료사용여부: "N",
+	사용기준시간: "2",
 	사용료: "",
 	수용가능인원수: "12",
 	부대시설정보: "책상+의자",
@@ -85,6 +87,13 @@ describe("facility rows (공공데이터 정리)", () => {
 			sigungu: "대덕구",
 			dong: null,
 		});
+	});
+
+	it("turns homepage text into an openable https URL", () => {
+		expect(normalizeUrl("www.dge.go.kr/dccs")).toBe("https://www.dge.go.kr/dccs");
+		expect(normalizeUrl(" https://lll.daedeok.go.kr ")).toBe("https://lll.daedeok.go.kr/");
+		expect(normalizeUrl("없음")).toBeNull();
+		expect(normalizeUrl("")).toBeNull();
 	});
 
 	it("swaps reversed coordinates and drops ones outside Korea", () => {

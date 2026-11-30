@@ -22,6 +22,24 @@ export const facilitySchema = z.object({
 	distanceMeters: z.number().int().min(0),
 	/** 거리를 사람이 읽는 말로. 예: "도보 6분", "3.2km" */
 	access: z.string(),
+	/** 한 번에 쓸 수 있는 최대 인원. 모르면 null. */
+	capacity: z.number().int().nullable(),
+	/** 요금을 읽는 말로. 예: "무료", "2시간 10,000원", "평일 10,000원 / 주말 12,000원" */
+	feeText: z.string(),
+	/** 평일·주말 운영 시간. 예: "09:00–18:00" */
+	weekdayHours: z.string().nullable(),
+	weekendHours: z.string().nullable(),
+	/** 예: "매주 월요일, 법정공휴일" */
+	closedDays: z.string().nullable(),
+	/** 예약·안내 페이지. 대부분 기관 예약 시스템이나 홈페이지 첫 화면입니다. */
+	homepage: z.url().nullable(),
+	phone: z.string().nullable(),
+	/** 예: "인터넷+전화" */
+	applyMethod: z.string().nullable(),
+	/** 예: "책상+의자+빔프로젝터" */
+	amenities: z.string().nullable(),
+	/** 관리하는 기관. 예: "고양시청" */
+	manager: z.string().nullable(),
 });
 
 export type Facility = z.infer<typeof facilitySchema>;
@@ -34,6 +52,8 @@ export const facilityListInputSchema = z.object({
 	query: z.string().trim().max(30).optional(),
 	// REST(쿼리 문자열)에서도 받을 수 있게 숫자로 바꿉니다.
 	limit: z.coerce.number().int().min(1).max(50).default(20),
+	/** 이 인원 이상 쓸 수 있는 곳만. 수용 인원을 모르는 곳은 남깁니다. */
+	minCapacity: z.coerce.number().int().min(1).optional(),
 });
 
 export const facilityContract = {
@@ -46,4 +66,14 @@ export const facilityContract = {
 		})
 		.input(facilityListInputSchema)
 		.output(z.array(facilitySchema)),
+	get: oc
+		.route({
+			method: "GET",
+			path: "/facilities/{id}",
+			summary: "One facility",
+			tags: ["facilities"],
+		})
+		.errors({ NOT_FOUND: { message: "Facility not found" } })
+		.input(z.object({ id: z.string() }))
+		.output(facilitySchema),
 };

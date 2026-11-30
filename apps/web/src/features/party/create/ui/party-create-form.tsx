@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { FacilityOption, sportLabels, useFacilitiesQuery } from "@/entities/facility";
+import { FacilityInfo, FacilityOption, sportLabels, useFacilitiesQuery } from "@/entities/facility";
 import { type PartyCategory, partyCategoryLabels } from "@/entities/party";
 import { useMeQuery } from "@/entities/session";
 import { cn } from "@/shared/lib";
@@ -61,7 +61,13 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 	const category = watch("category");
 	const facilityId = watch("facilityId");
 	const [sport, setSport] = useState<Sport>();
-	const facilities = useFacilitiesQuery(category, category === "sports" ? sport : undefined);
+	const capacity = watch("capacity");
+	const facilities = useFacilitiesQuery(category, {
+		sport: category === "sports" ? sport : undefined,
+		// 모집 인원보다 작은 곳은 빼고 추천합니다.
+		minCapacity: Number.isInteger(capacity) && capacity >= 2 ? capacity : undefined,
+	});
+	const selectedFacility = facilities.data?.find((f) => f.id === facilityId);
 	const me = useMeQuery();
 
 	// 목적을 바꾸면 가장 가까운 시설을 먼저 골라둡니다.
@@ -176,6 +182,12 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						</fieldset>
 					)}
 					{category && errors.facilityId && <ErrorText>{errors.facilityId.message}</ErrorText>}
+					{category && facilities.data?.length === 0 && (
+						<p className="rounded-xl bg-card p-[13px] text-xs leading-[17px] text-muted-foreground">
+							조건에 맞는 시설이 근처에 없어요. 모집 인원이나 종목을 바꾸거나 직접 검색해보세요.
+						</p>
+					)}
+					{selectedFacility && <FacilityInfo facility={selectedFacility} />}
 					<div className="flex gap-2">
 						<button type="button" className={secondaryButtonClass} onClick={comingSoon}>
 							<img src={sparkleIcon} alt="" width={16} height={16} />

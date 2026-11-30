@@ -1,0 +1,1 @@
+ALTER TABLE "facilities" ADD COLUMN "fee_unit_hours" integer;

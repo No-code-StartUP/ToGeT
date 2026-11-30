@@ -70,6 +70,8 @@ export const facilities = pgTable("facilities", {
 	weekendHours: text("weekend_hours"),
 	isPaid: boolean("is_paid").notNull(),
 	fee: text("fee"),
+	/** 요금의 기준 시간(시간). 예: 2 → "2시간 10,000원" */
+	feeUnitHours: integer("fee_unit_hours"),
 	capacity: integer("capacity"),
 	amenities: text("amenities"),
 	applyMethod: text("apply_method"),

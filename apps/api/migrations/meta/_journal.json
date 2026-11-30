@@ -57,6 +57,13 @@
       "when": 1796039555090,
       "tag": "0007_party_categories_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796039730460,
+      "tag": "0008_facility_fee_unit",
+      "breakpoints": true
     }
   ]
 }

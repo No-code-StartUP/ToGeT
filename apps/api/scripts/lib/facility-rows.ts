@@ -13,6 +13,7 @@ export type RawFacilityRow = Record<
 	| "주말운영시작시각"
 	| "주말운영종료시각"
 	| "유료사용여부"
+	| "사용기준시간"
 	| "사용료"
 	| "수용가능인원수"
 	| "부대시설정보"
@@ -47,6 +48,7 @@ export type FacilityRow = {
 	weekendHours: string | null;
 	isPaid: boolean;
 	fee: string | null;
+	feeUnitHours: number | null;
 	capacity: number | null;
 	amenities: string | null;
 	applyMethod: string | null;
@@ -209,6 +211,18 @@ export function splitRegion(jibun: string | null, road: string | null) {
 	return { sido, sigungu: sigunguParts.join(" "), dong };
 }
 
+/** 홈페이지 주소를 열 수 있는 https 주소로. "www.go.kr"처럼 스킴이 없으면 붙이고, 이상하면 null. */
+export function normalizeUrl(raw: string): string | null {
+	const value = (raw ?? "").trim().replace(/\s+/g, "");
+	if (!value || !value.includes(".")) return null;
+	try {
+		const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+		return url.hostname.includes(".") ? url.toString() : null;
+	} catch {
+		return null;
+	}
+}
+
 /** 대한민국 범위 밖이면 위도·경도가 뒤바뀐 것으로 보고 바로잡습니다. 그래도 밖이면 null. */
 export function parseCoordinates(latText: string, lngText: string) {
 	let lat = Number.parseFloat(latText);
@@ -245,6 +259,7 @@ export async function toFacilityRow(raw: RawFacilityRow): Promise<FacilityRow | 
 	const amenities = clean(raw.부대시설정보);
 	const { sido, sigungu, dong } = splitRegion(jibun, road);
 	const capacity = Number.parseInt(raw.수용가능인원수, 10);
+	const feeUnitHours = Number.parseInt(raw.사용기준시간, 10);
 	const address = road ?? jibun ?? "";
 
 	return {
@@ -263,11 +278,12 @@ export async function toFacilityRow(raw: RawFacilityRow): Promise<FacilityRow | 
 		weekendHours: hours(raw.주말운영시작시각, raw.주말운영종료시각),
 		isPaid: raw.유료사용여부.trim().toUpperCase() === "Y",
 		fee: clean(raw.사용료),
+		feeUnitHours: Number.isFinite(feeUnitHours) && feeUnitHours > 0 ? feeUnitHours : null,
 		capacity: Number.isFinite(capacity) && capacity > 0 ? capacity : null,
 		amenities,
 		applyMethod: clean(raw.신청방법구분),
 		phone: clean(raw.사용안내전화번호),
-		homepage: clean(raw.홈페이지주소),
+		homepage: normalizeUrl(raw.홈페이지주소),
 		manager: clean(raw.관리기관명),
 		dataDate: /^\d{4}-\d{2}-\d{2}$/.test(raw.데이터기준일자.trim())
 			? raw.데이터기준일자.trim()
