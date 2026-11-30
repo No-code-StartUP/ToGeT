@@ -4,7 +4,7 @@
 
 import type { PartyCategory } from "@app/contract";
 import { createClient } from "@supabase/supabase-js";
-import { and, arrayContains, asc, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import type { PgColumn, PgInsertValue, PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -95,7 +95,7 @@ async function nearest(category: PartyCategory, hints: string[] = []) {
 			.from(schema.facilities)
 			.where(
 				and(
-					arrayContains(schema.facilities.categories, [category]),
+					eq(schema.facilities.category, category),
 					hint
 						? or(
 								ilike(schema.facilities.name, `%${hint}%`),
@@ -114,8 +114,8 @@ async function nearest(category: PartyCategory, hints: string[] = []) {
 const badminton = await nearest("sports", ["배드민턴"]);
 const futsal = await nearest("sports", ["풋살", "축구"]);
 const studyRoom = await nearest("study", ["도서관", "회의실"]);
-const practice = await nearest("music", ["연습", "음악"]);
-const bookClub = await nearest("culture", ["도서관", "북카페"]);
+const practice = await nearest("stage", ["연습", "음악"]);
+const bookClub = await nearest("study", ["도서관", "동아리"]);
 
 const parties: (typeof schema.parties.$inferInsert)[] = [
 	{
@@ -150,7 +150,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 	{
 		id: "seed-jam",
 		title: "주말에 가볍게 합주하실 분!",
-		category: "music",
+		category: "stage",
 		hostId: host("동네기타"),
 		...practice,
 		description: "아는 곡 몇 개 맞춰보고 가볍게 즐겨요.",
@@ -164,7 +164,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 	{
 		id: "seed-book",
 		title: "한 달에 한 권, 동네 독서 모임",
-		category: "culture",
+		category: "study",
 		hostId: host("책읽는밤"),
 		...bookClub,
 		description: "이번 달 책을 읽고 이야기 나눠요.",

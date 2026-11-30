@@ -14,7 +14,8 @@ beforeAll(async () => {
 	await insertFacility("library", {
 		name: "구립도서관",
 		venue: "구립도서관",
-		categories: ["study"],
+		category: "study",
+		sport: null,
 	});
 	await db.insert(schema.visits).values([
 		{

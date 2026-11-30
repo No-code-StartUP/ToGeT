@@ -1,9 +1,10 @@
+import type { Sport } from "@app/contract";
 import { partyCreateInputSchema } from "@app/contract";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type ReactNode, useEffect, useId } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { FacilityOption, useFacilitiesQuery } from "@/entities/facility";
+import { FacilityOption, sportLabels, useFacilitiesQuery } from "@/entities/facility";
 import { type PartyCategory, partyCategoryLabels } from "@/entities/party";
 import { useMeQuery } from "@/entities/session";
 import { cn } from "@/shared/lib";
@@ -24,6 +25,7 @@ import { ScheduleField } from "./schedule-field";
 import { TagField } from "./tag-field";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
+const sports = Object.entries(sportLabels) as [Sport, string][];
 
 const comingSoon = () => toast("곧 쓸 수 있어요");
 
@@ -58,7 +60,8 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 
 	const category = watch("category");
 	const facilityId = watch("facilityId");
-	const facilities = useFacilitiesQuery(category);
+	const [sport, setSport] = useState<Sport>();
+	const facilities = useFacilitiesQuery(category, category === "sports" ? sport : undefined);
 	const me = useMeQuery();
 
 	// 목적을 바꾸면 가장 가까운 시설을 먼저 골라둡니다.
@@ -102,7 +105,10 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 											tone={selected ? "filled" : "ghost"}
 											size="md"
 											aria-pressed={selected}
-											onClick={() => field.onChange(value)}
+											onClick={() => {
+												field.onChange(value);
+												setSport(undefined);
+											}}
 										>
 											{label}
 										</Chip>
@@ -112,6 +118,19 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						)}
 					/>
 				</Field>
+
+				{category === "sports" && (
+					<fieldset className="-mt-2 flex gap-2 overflow-x-auto" aria-label="운동 종목">
+						<Chip selected={!sport} onClick={() => setSport(undefined)}>
+							전체 종목
+						</Chip>
+						{sports.map(([value, label]) => (
+							<Chip key={value} selected={sport === value} onClick={() => setSport(value)}>
+								{label}
+							</Chip>
+						))}
+					</fieldset>
+				)}
 
 				<Field label="내 장소" hint="내 장소를 기준으로 가까운 시설을 추천해요.">
 					<div className="flex items-center gap-3 rounded-[10px] bg-card p-[13px] text-sm leading-5">

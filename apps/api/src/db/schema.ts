@@ -1,5 +1,5 @@
 // Drizzle table definitions (Supabase Postgres). Add tables here, then run `bun run db:generate`.
-import type { PartyCategory, PostCategory } from "@app/contract";
+import type { PartyCategory, PostCategory, Sport } from "@app/contract";
 import { sql } from "drizzle-orm";
 import {
 	boolean,
@@ -55,8 +55,10 @@ export const facilities = pgTable("facilities", {
 	venue: text("venue").notNull(),
 	/** 원본 유형(오타만 고침). 여러 개면 "회의실+강의실". */
 	type: text("type").notNull(),
-	/** 어울리는 모임 목적. 비어 있으면 추천에는 안 나오고 검색으로만 찾습니다. */
-	categories: text("categories").array().$type<PartyCategory[]>().notNull(),
+	/** 대표 모임 목적. null이면(주차장 등) 추천에는 안 나오고 검색으로만 찾습니다. */
+	category: text("category").$type<PartyCategory>(),
+	/** 운동 시설의 종목. 운동이 아니면 null. */
+	sport: text("sport").$type<Sport>(),
 	sido: text("sido").notNull(),
 	sigungu: text("sigungu").notNull(),
 	dong: text("dong"),

@@ -41,18 +41,35 @@ describe("facility rows (공공데이터 정리)", () => {
 		expect(normalizeType("회의실+강의실")).toBe("회의실+강의실");
 	});
 
-	it("classifies by type and by words in the name", () => {
-		expect(classify({ type: "테니스장", name: "테니스장", venue: "체육공원" })).toEqual(["sports"]);
-		expect(classify({ type: "회의실+강의실", name: "세미나실", venue: "구청" })).toEqual(["study"]);
-		expect(classify({ type: "다목적실", name: "다목적실", venue: "주민센터" })).toEqual([
-			"study",
-			"music",
-			"culture",
-		]);
-		expect(classify({ type: "기타", name: "연습실 A", venue: "부천공연예술연습공간" })).toContain(
-			"music",
-		);
-		expect(classify({ type: "기타", name: "주차장", venue: "행정복지센터" })).toEqual([]);
+	it("gives one category, judging the room before its building", () => {
+		const c = (type: string, name: string, venue: string) => classify({ type, name, venue });
+		expect(c("테니스장", "체육공원 테니스장", "체육공원")).toEqual({
+			category: "sports",
+			sport: "tennis",
+		});
+		expect(c("기타", "고양장미란체육관 탁구장", "고양장미란체육관")).toEqual({
+			category: "sports",
+			sport: "table_tennis",
+		});
+		expect(c("회의실+강의실", "세미나실", "구청").category).toBe("study");
+		expect(c("강당", "민방위교육장 강당", "민방위교육장").category).toBe("gathering");
+		expect(c("회의실", "행정복지센터 다목적실", "행정복지센터").category).toBe("gathering");
+		expect(c("기타", "음악연습실", "평생학습관").category).toBe("stage");
+		expect(c("기타", "연습실 A", "부천공연예술연습공간").category).toBe("stage");
+		expect(c("전시실", "기획전시실", "시립박물관").category).toBe("craft");
+		expect(c("캠핑장", "카라반캠핑장", "관광지").category).toBe("outdoor");
+		expect(c("기타", "마을회관 야외운동기구", "마을회관")).toEqual({
+			category: "sports",
+			sport: "other",
+		});
+	});
+
+	it("leaves non-venues uncategorized", () => {
+		expect(classify({ type: "기타", name: "주차장", venue: "행정복지센터" })).toEqual({
+			category: null,
+			sport: null,
+		});
+		expect(classify({ type: "기타", name: "매점", venue: "갯벌랜드" }).category).toBeNull();
 	});
 
 	it("splits region and normalizes old 시도 names", () => {
@@ -81,7 +98,8 @@ describe("facility rows (공공데이터 정리)", () => {
 		expect(row).toMatchObject({
 			name: "행신도서관 동아리실",
 			venue: "행신도서관",
-			categories: ["study"],
+			category: "study",
+			sport: null,
 			dong: "행신동",
 			weekdayHours: "09:00–18:00",
 			weekendHours: null,

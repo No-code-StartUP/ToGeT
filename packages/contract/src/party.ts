@@ -2,7 +2,12 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { partyCategorySchema } from "./party-category";
 
-export { type PartyCategory, partyCategorySchema } from "./party-category";
+export {
+	type PartyCategory,
+	partyCategorySchema,
+	type Sport,
+	sportSchema,
+} from "./party-category";
 
 /** 공공시설에서 이웃을 모으는 모임 하나. */
 export const partySchema = z.object({

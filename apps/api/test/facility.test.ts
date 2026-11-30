@@ -7,26 +7,28 @@ let meId: string;
 // 위도 0.001도 ≈ 111m. 기본 내 장소(행신동 37.6304, 126.8378)에서 북쪽으로 띄웁니다.
 beforeAll(async () => {
 	meId = await createUser("나");
-	await insertFacility("far", { name: "먼 체육관", lat: 37.6504, categories: ["sports"] });
+	await insertFacility("far", { name: "먼 체육관", lat: 37.6504, sport: "indoor" });
 	await insertFacility("near", {
 		name: "가까운 배드민턴장",
 		type: "배드민턴장",
 		lat: 37.6314,
-		categories: ["sports"],
+		sport: "badminton",
 	});
 	await insertFacility("library", {
 		name: "행신도서관 동아리실",
 		venue: "행신도서관",
 		type: "회의실",
 		lat: 37.6309,
-		categories: ["study", "culture"],
+		category: "study",
+		sport: null,
 	});
 	await insertFacility("parking", {
 		name: "주차장",
 		type: "기타",
 		lat: 37.6305,
 		dong: null,
-		categories: [],
+		category: null,
+		sport: null,
 	});
 });
 
@@ -37,7 +39,8 @@ describe("facility API", () => {
 		expect(list[0]).toMatchObject({
 			name: "가까운 배드민턴장",
 			type: "배드민턴장",
-			categories: ["sports"],
+			category: "sports",
+			sport: "badminton",
 			area: "행신동",
 			access: "도보 3분",
 		});
@@ -46,16 +49,16 @@ describe("facility API", () => {
 		expect(list[1]?.access).toBe("2.2km");
 	});
 
-	it("puts multi-purpose rooms under every purpose they fit", async () => {
-		const culture = await clientAs(meId).facility.list({ category: "culture" });
-		expect(culture.map((f) => f.id)).toEqual(["library"]);
+	it("narrows sports by sport", async () => {
+		const list = await clientAs(meId).facility.list({ category: "sports", sport: "badminton" });
+		expect(list.map((f) => f.id)).toEqual(["near"]);
 	});
 
 	it("keeps uncategorized places out of purpose lists but finds them by search", async () => {
 		const all = await clientAs(meId).facility.list({});
-		expect(all[0]).toMatchObject({ id: "parking", area: "고양시 덕양구" });
-		const sports = await clientAs(meId).facility.list({ category: "sports" });
-		expect(sports.some((f) => f.id === "parking")).toBe(false);
+		expect(all[0]).toMatchObject({ id: "parking", area: "고양시 덕양구", category: null });
+		const study = await clientAs(meId).facility.list({ category: "study" });
+		expect(study.map((f) => f.id)).toEqual(["library"]);
 	});
 
 	it("searches names, buildings and types", async () => {

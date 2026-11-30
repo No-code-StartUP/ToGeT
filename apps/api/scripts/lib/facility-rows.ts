@@ -1,6 +1,6 @@
 // 전국공공시설개방정보표준데이터(data.go.kr 15013117)의 한 행을 facilities 행으로 바꿉니다.
 // 순수 함수만 둡니다. 파일 읽기와 DB 쓰기는 scripts/import-facilities.ts가 합니다.
-import type { PartyCategory } from "@app/contract";
+import type { PartyCategory, Sport } from "@app/contract";
 
 /** 원본 엑셀의 칸 이름 그대로. */
 export type RawFacilityRow = Record<
@@ -34,7 +34,8 @@ export type FacilityRow = {
 	name: string;
 	venue: string;
 	type: string;
-	categories: PartyCategory[];
+	category: PartyCategory | null;
+	sport: Sport | null;
 	sido: string;
 	sigungu: string;
 	dong: string | null;
@@ -75,20 +76,9 @@ const SIDO_ALIASES: Record<string, string> = {
 /** 원본 유형 이름의 오타. */
 const TYPE_FIXES: Record<string, string> = { 배드맨턴장: "배드민턴장" };
 
-/** 원본 유형만으로 정해지는 목적. 다목적 공간은 여러 목적에 넣습니다. */
-const TYPE_CATEGORIES: Record<string, PartyCategory[]> = {
-	회의실: ["study"],
-	강의실: ["study"],
-	소회의실: ["study"],
-	강당: ["culture", "music"],
-	대강당: ["culture", "music"],
-	다목적실: ["study", "music", "culture"],
-	전시실: ["culture"],
-	캠핑장: ["culture"],
-	공연장: ["music", "culture"],
-	주민공유공간: ["study", "culture"],
-	광장: ["culture"],
-};
+/** 모임 장소가 아닌 곳. 분류하지 않고 검색으로만 찾게 둡니다. */
+const NOT_A_VENUE = /주차장|매점|식당|숙소|콘도|생활관|화장실|관광안내소|사무실|창고|대기실|분장실/;
+
 const SPORTS_TYPES = new Set([
 	"축구장",
 	"체육관",
@@ -111,24 +101,43 @@ const SPORTS_TYPES = new Set([
 	"씨름장",
 ]);
 
-/** 이름·장소·부대시설에 들어간 낱말로 더하는 목적. 위에서부터 차례로 봅니다. */
-const KEYWORDS: [PartyCategory, RegExp][] = [
+/**
+ * 공간 이름·유형에 들어간 낱말로 대표 분류를 정합니다. 위에서부터 처음 맞는 것 하나.
+ * 강당·다목적실은 여러 쓰임이 가능하지만 "소모임·행사" 하나로 둡니다.
+ */
+const RULES: [PartyCategory, RegExp][] = [
 	[
 		"sports",
-		/축구|풋살|족구|야구|농구|배구|배드민|테니스|골프|게이트볼|수영|헬스|피트니스|탁구|볼링|씨름|궁도|국궁|사격|체육|운동장|경기장|구장|암벽|클라이밍|레포츠|스포츠|트랙|스쿼시|하키|인라인|롤러|스케이트|승마|요가|필라테스|반다비|댄스|GX|에어로빅|줌바/,
+		/축구|풋살|족구|야구|농구|배구|배드민|테니스|골프|게이트볼|수영|헬스|피트니스|탁구|볼링|씨름|궁도|국궁|사격|체육관|체육센터|체육시설|운동장|경기장|구장|암벽|클라이밍|레포츠|스포츠|트랙|스쿼시|하키|인라인|롤러|스케이트|승마|요가|필라테스|댄스|GX|에어로빅|줌바|체력단련|운동기구|운동시설/,
 	],
 	[
-		"music",
-		/공연|연습실|연습공간|음악|밴드|합주|노래|악기|녹음|국악|피아노|오케스트라|합창|콘서트|뮤직/,
+		"stage",
+		/연습실|연습공간|합주|밴드|음악|뮤직|공연장|아트홀|노래|악기|피아노|국악|녹음|극장|무대|오케스트라|합창|콘서트/,
 	],
+	["craft", /전시|갤러리|아트|미술|공예|공방|체험|쿠킹|요리|조리|미디어|영상|사진|박물관|목공/],
+	// 방의 생김새를 뜻하는 말은 건물 성격(도서관·교육장)보다 먼저 봅니다.
+	["gathering", /강당|대강|다목적|시청각|프로그램실|커뮤니티홀|홀(?![가-힣])/],
 	[
 		"study",
-		/회의|강의|세미나|스터디|독서|도서관|학습|교육장|교육실|동아리|공유공간|청년공간|청년센터|청년스테이션|컨퍼런스|북카페|열람|활동실|컴퓨터|공유오피스|코워킹/,
+		/회의|강의|세미나|스터디|독서|열람|학습|교육장|교육실|동아리|컴퓨터|공유오피스|코워킹|청년|북카페|창업|도서관|소통방/,
 	],
-	[
-		"culture",
-		/전시|강당|아트|갤러리|문화|공예|공방|미디어|영화|캠핑|(?<!체육)공원|정원|광장|체험|쿠킹|요리|극장|예술|박물관|미술|사진|복지관|문화원|회관|활동실|파티룸|라운지|놀터|놀이마당|야외마당/,
-	],
+	["gathering", /활동실|파티룸|사랑방|라운지|놀터|문화의집|어울림터|주민공유공간|문화교실/],
+	["outdoor", /캠핑|야영|공원|정원|광장|마당|숲|휴양림|잔디|물놀이|야외/],
+];
+
+/** 운동 종목. 위에서부터 처음 맞는 것. */
+const SPORT_RULES: [Sport, RegExp][] = [
+	["badminton", /배드민|배드맨/],
+	["soccer", /축구|풋살/],
+	["tennis", /테니스/],
+	["table_tennis", /탁구/],
+	["basketball", /농구/],
+	["baseball", /야구/],
+	["jokgu", /족구/],
+	["volleyball", /배구/],
+	["golf", /골프|게이트볼/],
+	["swimming", /수영/],
+	["indoor", /체육관|체육센터|헬스|피트니스|요가|필라테스|댄스|GX|에어로빅|체력단련|볼링|스쿼시/],
 ];
 
 const clean = (value: string | undefined) => {
@@ -145,24 +154,38 @@ export function normalizeType(raw: string): string {
 		.join("+");
 }
 
-/** 시설 하나가 어울리는 모임 목적들. 하나도 없으면 빈 배열(검색으로만 찾을 수 있음). */
-export function classify(input: {
-	type: string;
-	name: string;
-	venue: string;
-	amenities?: string | null;
-}): PartyCategory[] {
-	const found = new Set<PartyCategory>();
-	for (const part of input.type.split("+")) {
-		if (SPORTS_TYPES.has(part)) found.add("sports");
-		for (const category of TYPE_CATEGORIES[part] ?? []) found.add(category);
-	}
-	const text = `${input.name} ${input.venue} ${input.amenities ?? ""}`;
-	for (const [category, pattern] of KEYWORDS) {
-		if (pattern.test(text)) found.add(category);
-	}
-	const order: PartyCategory[] = ["sports", "study", "music", "culture"];
-	return order.filter((c) => found.has(c));
+/** 공간 이름에서 건물 이름을 뗍니다. 예: "OO체육공원 축구장" → "축구장" */
+function spaceOnly(name: string, venue: string) {
+	const stripped = venue && name !== venue ? name.split(venue).join(" ").trim() : name;
+	return stripped || name;
+}
+
+const firstMatch = <T>(rules: [T, RegExp][], text: string) =>
+	rules.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+
+/**
+ * 시설의 대표 모임 목적과 (운동이면) 종목. 모임 장소가 아니거나 알 수 없으면 null.
+ * 공간 자체(이름에서 건물을 뗀 것 + 유형)로 먼저 보고, 모르면 건물 이름으로 봅니다.
+ */
+export function classify(input: { type: string; name: string; venue: string }): {
+	category: PartyCategory | null;
+	sport: Sport | null;
+} {
+	const space = spaceOnly(input.name, input.venue);
+	const type = input.type.replaceAll("+", " ");
+	if (NOT_A_VENUE.test(`${space} ${type}`)) return { category: null, sport: null };
+
+	// 공간 이름 → 원본 유형 → 건물 이름 순서로, 처음 정해지는 것.
+	const texts = [space, type, input.venue];
+	const isSportsType = input.type.split("+").some((part) => SPORTS_TYPES.has(part));
+	const category: PartyCategory | null = isSportsType
+		? "sports"
+		: (texts.map((text) => firstMatch(RULES, text)).find((c) => c !== null) ?? null);
+	const sport =
+		category === "sports"
+			? (texts.map((text) => firstMatch(SPORT_RULES, text)).find((c) => c !== null) ?? "other")
+			: null;
+	return { category, sport };
 }
 
 /**
@@ -229,7 +252,7 @@ export async function toFacilityRow(raw: RawFacilityRow): Promise<FacilityRow | 
 		name,
 		venue,
 		type,
-		categories: classify({ type, name, venue, amenities }),
+		...classify({ type, name, venue }),
 		sido,
 		sigungu,
 		dong,

@@ -47,6 +47,8 @@ export {
 	partyCategorySchema,
 	partyCreateInputSchema,
 	partySchema,
+	type Sport,
+	sportSchema,
 } from "./party";
 export { type Post, type PostCategory, postCategorySchema, postSchema } from "./post";
 export { type Profile, profileSchema } from "./profile";

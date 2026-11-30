@@ -1,4 +1,4 @@
-import { and, arrayContains, asc, ilike, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or } from "drizzle-orm";
 import { schema } from "../db";
 import { describeAccess, describeArea, distanceMetersSql } from "../geo";
 import { authed } from "../orpc";
@@ -18,7 +18,8 @@ export const facilityRouter = {
 				name: facilities.name,
 				venue: facilities.venue,
 				type: facilities.type,
-				categories: facilities.categories,
+				category: facilities.category,
+				sport: facilities.sport,
 				sido: facilities.sido,
 				sigungu: facilities.sigungu,
 				dong: facilities.dong,
@@ -28,7 +29,8 @@ export const facilityRouter = {
 			.from(facilities)
 			.where(
 				and(
-					input.category ? arrayContains(facilities.categories, [input.category]) : undefined,
+					input.category ? eq(facilities.category, input.category) : undefined,
+					input.sport ? eq(facilities.sport, input.sport) : undefined,
 					pattern
 						? or(
 								ilike(facilities.name, pattern),

@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
-import { partyCategorySchema } from "./party-category";
+import { partyCategorySchema, sportSchema } from "./party-category";
 
 /** 모임을 열 수 있는 공공시설. 목록은 내 장소에서 가까운 순서입니다. */
 export const facilitySchema = z.object({
@@ -11,8 +11,10 @@ export const facilitySchema = z.object({
 	venue: z.string(),
 	/** 공공데이터의 시설 유형. 예: "회의실", "배드민턴장" */
 	type: z.string(),
-	/** 어울리는 모임 목적. 다목적실처럼 여러 개일 수 있습니다. */
-	categories: z.array(partyCategorySchema),
+	/** 대표 모임 목적. 주차장처럼 모임 장소가 아니면 null(검색으로만 찾음). */
+	category: partyCategorySchema.nullable(),
+	/** 운동 시설의 종목. 운동이 아니면 null. */
+	sport: sportSchema.nullable(),
 	/** 동네 이름. 예: "행신동", 동을 모르면 "고양시 덕양구" */
 	area: z.string(),
 	address: z.string(),
@@ -26,6 +28,8 @@ export type Facility = z.infer<typeof facilitySchema>;
 
 export const facilityListInputSchema = z.object({
 	category: partyCategorySchema.optional(),
+	/** 운동 종목. `category`가 sports일 때 씁니다. */
+	sport: sportSchema.optional(),
 	/** 이름·건물·유형·주소에 들어간 글자. */
 	query: z.string().trim().max(30).optional(),
 	// REST(쿼리 문자열)에서도 받을 수 있게 숫자로 바꿉니다.

@@ -55,7 +55,7 @@ for (let i = 0; i < rows.length; i += 500) {
 const [count] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.facilities);
 await client.end();
 
-const uncategorized = rows.filter((r) => r.categories.length === 0).length;
+const uncategorized = rows.filter((r) => r.category === null).length;
 console.log(
 	[
 		`원본 ${raws.length}행 → 적재 ${rows.length}곳`,
