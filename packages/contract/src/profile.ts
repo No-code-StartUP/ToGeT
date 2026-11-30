@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { placeUpdateInputSchema } from "./region";
 
 /** 가까운 시설을 고르는 기준이 되는 내 장소. */
 export const placeSchema = z.object({
@@ -21,5 +22,10 @@ export type Profile = z.infer<typeof profileSchema>;
 export const profileContract = {
 	me: oc
 		.route({ method: "GET", path: "/me", summary: "My profile", tags: ["profile"] })
+		.output(profileSchema),
+	updatePlace: oc
+		.route({ method: "PUT", path: "/me/place", summary: "Change my place", tags: ["profile"] })
+		.errors({ NOT_FOUND: { message: "No facilities in that region" } })
+		.input(placeUpdateInputSchema)
 		.output(profileSchema),
 };

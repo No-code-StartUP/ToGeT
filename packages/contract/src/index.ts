@@ -6,6 +6,7 @@ import { partyContract } from "./party";
 import { postContract } from "./post";
 import { profileContract } from "./profile";
 import { recordContract } from "./record";
+import { regionContract } from "./region";
 
 /**
  * The single source of truth for the API: every procedure's path, input and
@@ -19,6 +20,7 @@ export const contract = {
 	profile: profileContract,
 	party: partyContract,
 	facility: facilityContract,
+	region: regionContract,
 	post: postContract,
 	record: recordContract,
 	chat: chatContract,
@@ -61,3 +63,4 @@ export {
 	type Visit,
 	visitSchema,
 } from "./record";
+export { placeUpdateInputSchema } from "./region";

@@ -32,11 +32,13 @@ const comingSoon = () => toast("곧 쓸 수 있어요");
 type PartyCreateFormProps = {
 	/** 스크롤 영역 맨 위에 그릴 화면 제목. */
 	header: ReactNode;
+	/** 내 장소 옆 "변경" 버튼. 다른 feature(내 장소 바꾸기)라 페이지가 넣어줍니다. */
+	placeChanger?: ReactNode;
 	onCreated: () => void;
 };
 
 /** 모임 글 등록 양식. 목적을 고르면 내 장소에서 가까운 공공시설을 추천합니다. */
-export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
+export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreateFormProps) {
 	const ids = useId();
 	const { mutate, isPending } = useCreateParty(onCreated);
 	const {
@@ -141,13 +143,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 				<Field label="내 장소" hint="내 장소를 기준으로 가까운 시설을 추천해요.">
 					<div className="flex items-center gap-3 rounded-[10px] bg-card p-[13px] text-sm leading-5">
 						<span className="flex-1">{me.data?.place.name ?? " "}</span>
-						<button
-							type="button"
-							className="text-[13px] font-medium text-black"
-							onClick={comingSoon}
-						>
-							변경
-						</button>
+						{placeChanger}
 					</div>
 				</Field>
 

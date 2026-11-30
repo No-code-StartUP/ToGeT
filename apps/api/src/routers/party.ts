@@ -1,7 +1,11 @@
-import { desc, eq, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, lte, or } from "drizzle-orm";
 import { type Db, schema } from "../db";
-import { facilityLabel } from "../geo";
+import { distanceMetersSql, facilityLabel } from "../geo";
 import { authed } from "../orpc";
+import { myPlace } from "./profile";
+
+/** 홈에서 "우리 동네" 모임으로 보는 거리. */
+const NEARBY_METERS = 20_000;
 
 const { facilities, parties, profiles } = schema;
 
@@ -14,11 +18,20 @@ export function selectParties(db: Db) {
 }
 
 export const partyRouter = {
-	list: authed.party.list.handler(({ context, input }) =>
-		selectParties(context.db)
-			.where(input.category ? eq(parties.category, input.category) : undefined)
-			.orderBy(desc(parties.createdAt)),
-	),
+	/** 내 장소에서 가까운(시설이 20km 안) 모임만, 새로 올라온 순서로. */
+	list: authed.party.list.handler(async ({ context, input }) => {
+		const place = await myPlace(context.db, context.userId);
+		const distance = distanceMetersSql(facilities.lat, facilities.lng, place);
+		return selectParties(context.db)
+			.leftJoin(facilities, eq(parties.facilityId, facilities.id))
+			.where(
+				and(
+					input.category ? eq(parties.category, input.category) : undefined,
+					or(isNull(parties.facilityId), lte(distance, NEARBY_METERS)),
+				),
+			)
+			.orderBy(desc(parties.createdAt));
+	}),
 
 	create: authed.party.create.handler(async ({ context, input, errors }) => {
 		const facility = await context.db.query.facilities.findFirst({

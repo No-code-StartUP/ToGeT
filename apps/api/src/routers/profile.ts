@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, avg, count, eq } from "drizzle-orm";
 import { type Db, schema } from "../db";
 import type { Point } from "../geo";
 import { authed } from "../orpc";
+import { regionLabel } from "./region";
 
 const { profiles } = schema;
 
@@ -27,13 +28,44 @@ export async function myPlace(db: Db, userId: string): Promise<Point> {
 	return { lat: profile.placeLat, lng: profile.placeLng };
 }
 
+function toProfile(profile: Awaited<ReturnType<typeof findProfile>>) {
+	return {
+		id: profile.id,
+		nickname: profile.nickname,
+		place: { name: profile.placeName, lat: profile.placeLat, lng: profile.placeLng },
+	};
+}
+
 export const profileRouter = {
-	me: authed.profile.me.handler(async ({ context }) => {
-		const profile = await findProfile(context.db, context.userId);
-		return {
-			id: profile.id,
-			nickname: profile.nickname,
-			place: { name: profile.placeName, lat: profile.placeLat, lng: profile.placeLng },
-		};
+	me: authed.profile.me.handler(async ({ context }) =>
+		toProfile(await findProfile(context.db, context.userId)),
+	),
+
+	/** 고른 지역 안 시설들의 평균 위치를 내 장소로 삼습니다. */
+	updatePlace: authed.profile.updatePlace.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		const { facilities: f } = schema;
+		const [center] = await db
+			.select({ lat: avg(f.lat).mapWith(Number), lng: avg(f.lng).mapWith(Number), n: count() })
+			.from(f)
+			.where(
+				and(
+					eq(f.sido, input.sido),
+					eq(f.sigungu, input.sigungu),
+					input.dong ? eq(f.dong, input.dong) : undefined,
+				),
+			);
+		if (!center || center.n === 0) throw errors.NOT_FOUND();
+
+		const label = await regionLabel(db, input.sido, input.sigungu);
+		await db
+			.update(profiles)
+			.set({
+				placeName: input.dong ? `${label} ${input.dong}` : label,
+				placeLat: center.lat,
+				placeLng: center.lng,
+			})
+			.where(eq(profiles.id, userId));
+		return toProfile(await findProfile(db, userId));
 	}),
 };

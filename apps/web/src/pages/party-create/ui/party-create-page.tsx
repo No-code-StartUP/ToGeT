@@ -2,6 +2,7 @@ import { AppScreen } from "@stackflow/plugin-basic-ui";
 import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
 import { PartyCreateForm } from "@/features/party/create";
+import { PlaceChangeDialog } from "@/features/place/change";
 
 export const PartyCreatePage: ActivityComponentType<"PartyCreatePage"> = () => {
 	const { pop } = useFlow();
@@ -10,6 +11,9 @@ export const PartyCreatePage: ActivityComponentType<"PartyCreatePage"> = () => {
 		<AppScreen backgroundColor="var(--background)">
 			<PartyCreateForm
 				onCreated={() => pop()}
+				placeChanger={
+					<PlaceChangeDialog className="text-[13px] font-medium text-black">변경</PlaceChangeDialog>
+				}
 				header={
 					<header className="flex h-[41px] items-center">
 						<button
