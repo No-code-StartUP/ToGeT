@@ -1,11 +1,14 @@
 import { contract } from "@app/contract";
 import { implement, ORPCError } from "@orpc/server";
+import type { AiClient } from "./ai";
 import type { Db } from "./db";
 
 export type Context = {
 	db: Db;
 	/** Authorization 헤더의 Supabase 토큰을 검증한 사용자 id. 없거나 틀리면 null. */
 	userId: string | null;
+	/** 구조화된 JSON을 돌려주는 AI(운영은 Gemini). */
+	ai: AiClient;
 };
 
 /** Contract-bound procedure builder. Every router implements a slice of it. */

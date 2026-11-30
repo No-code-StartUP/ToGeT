@@ -49,6 +49,13 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 평균 위치로 바뀝니다(`region` 라우터가 고를 수 있는 지역 목록을 줌). 홈 모임 목록은 내
 장소에서 20km 안의 시설에서 열리는 모임만 보여줍니다.
 
+**AI 추천:** `facility.recommend`가 목적·종목·인원에 맞는 가까운 후보 12곳을 뽑아
+Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 구조화 출력(JSON)으로
+최대 3곳과 이유를 받습니다(`src/recommend.ts`). 응답에서 후보에 없는 id는 버려서 AI가
+없는 시설을 지어낼 수 없습니다. 사용자가 쓴 모임 글은 따옴표 안 자료로만 프롬프트에
+넣습니다. Gemini가 실패하거나 형식이 틀리면 `AI_UNAVAILABLE`(503)이고, 웹은 거리순 추천을
+그대로 씁니다. AI 클라이언트는 `AppDeps.ai`로 주입하고 테스트는 `fakeAi`를 씁니다.
+
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면
 `migrations/0001_auth_profile_trigger.sql`의 트리거가 `profiles`(닉네임)를 만듭니다.

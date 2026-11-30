@@ -1,11 +1,40 @@
+import type { PartyCategory, Sport } from "@app/contract";
 import { and, asc, eq, gte, ilike, isNull, or } from "drizzle-orm";
+import { AiUnavailableError } from "../ai";
 import { type Db, schema } from "../db";
 import { describeFee } from "../facility-format";
 import { describeAccess, describeArea, distanceMetersSql, type Point } from "../geo";
 import { authed } from "../orpc";
+import { buildPrompt, parsePicks, picksResponseSchema } from "../recommend";
 import { myPlace } from "./profile";
 
 const { facilities: f } = schema;
+
+/** AI에게 보여 줄 가까운 후보 수. */
+const CANDIDATES = 12;
+
+const CATEGORY_LABELS: Record<PartyCategory, string> = {
+	sports: "운동",
+	study: "스터디·회의",
+	gathering: "소모임·행사",
+	stage: "공연·연습",
+	craft: "취미·공방",
+	outdoor: "야외·캠핑",
+};
+const SPORT_LABELS: Record<Sport, string> = {
+	badminton: "배드민턴",
+	soccer: "축구·풋살",
+	tennis: "테니스",
+	table_tennis: "탁구",
+	basketball: "농구",
+	baseball: "야구",
+	jokgu: "족구",
+	volleyball: "배구",
+	golf: "골프·게이트볼",
+	swimming: "수영",
+	indoor: "체육관·실내 운동",
+	other: "기타 운동",
+};
 
 /** 계약의 `Facility`를 만드는 데 필요한 칸들 + 내 장소에서의 거리. */
 function selectFacilities(db: Db, from: Point) {
@@ -78,6 +107,51 @@ export const facilityRouter = {
 			.orderBy(asc(distanceMeters))
 			.limit(input.limit);
 		return rows.map(toFacility);
+	}),
+
+	recommend: authed.facility.recommend.handler(async ({ context, input, errors }) => {
+		const place = await myPlace(context.db, context.userId);
+		const { query, distanceMeters } = selectFacilities(context.db, place);
+		const candidates = (
+			await query
+				.where(
+					and(
+						eq(f.category, input.category),
+						input.sport ? eq(f.sport, input.sport) : undefined,
+						input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,
+					),
+				)
+				.orderBy(asc(distanceMeters))
+				.limit(CANDIDATES)
+		).map(toFacility);
+		if (candidates.length === 0) return [];
+
+		const prompt = buildPrompt(
+			{
+				categoryLabel: CATEGORY_LABELS[input.category],
+				sportLabel: input.sport ? SPORT_LABELS[input.sport] : undefined,
+				title: input.title,
+				description: input.description,
+				capacity: input.capacity,
+			},
+			candidates,
+		);
+		let raw: unknown;
+		try {
+			raw = await context.ai.generateJson(prompt, picksResponseSchema);
+		} catch (error) {
+			if (error instanceof AiUnavailableError) {
+				console.warn(error.message);
+				throw errors.AI_UNAVAILABLE();
+			}
+			throw error;
+		}
+		const picks = parsePicks(raw, new Set(candidates.map((c) => c.id)));
+		if (!picks) throw errors.AI_UNAVAILABLE();
+		return picks.flatMap(({ id, reason }) => {
+			const facility = candidates.find((c) => c.id === id);
+			return facility ? [{ facility, reason }] : [];
+		});
 	}),
 
 	get: authed.facility.get.handler(async ({ context, input, errors }) => {

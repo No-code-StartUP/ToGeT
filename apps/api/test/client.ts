@@ -28,10 +28,25 @@ await migrate(db as Parameters<typeof migrate>[0], {
 	migrationsFolder: path.join(import.meta.dirname, "../migrations"),
 });
 
+/**
+ * 가짜 AI. 테스트에서 `fakeAi.respond`를 바꿔 원하는 응답(또는 throw)을 정하고,
+ * `fakeAi.prompts`로 AI가 받은 프롬프트를 확인합니다.
+ */
+export const fakeAi = {
+	respond: (_prompt: string): unknown => ({ picks: [] }),
+	prompts: [] as string[],
+};
+
 /** 토큰 검증 대신 Bearer 값을 그대로 사용자 id로 씁니다. */
 export const app = createApp({
 	connect: () => ({ db }),
 	verifyToken: async (token) => token,
+	ai: () => ({
+		generateJson: async (prompt) => {
+			fakeAi.prompts.push(prompt);
+			return fakeAi.respond(prompt);
+		},
+	}),
 });
 
 export const testEnv = {} as Env;

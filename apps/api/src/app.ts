@@ -4,16 +4,19 @@ import { ORPCError, onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { Hono, type Context as HonoContext } from "hono";
+import type { AiClient } from "./ai";
 import type { Db } from "./db";
 import type { Context } from "./orpc";
 import { router } from "./router";
 
-/** 앱이 바깥에 기대는 두 가지. 운영은 `index.ts`, 테스트는 `test/client.ts`가 채웁니다. */
+/** 앱이 바깥에 기대는 것들. 운영은 `index.ts`, 테스트는 `test/client.ts`가 채웁니다. */
 export type AppDeps = {
 	/** 요청 하나가 쓸 DB. `close`가 있으면 응답 뒤에 부릅니다. */
 	connect: (env: Env) => { db: Db; close?: () => Promise<void> };
 	/** Bearer 토큰을 사용자 id로 바꿉니다. 틀린 토큰이면 null. */
 	verifyToken: (token: string, env: Env) => Promise<string | null>;
+	/** AI 클라이언트. */
+	ai: (env: Env) => AiClient;
 };
 
 // Log server faults only; expected client errors (400/404…) are just responses.
@@ -58,7 +61,7 @@ export function createApp(deps: AppDeps) {
 		const userId = token ? await deps.verifyToken(token, c.env) : null;
 		const { db, close } = deps.connect(c.env);
 		try {
-			return await handle({ db, userId });
+			return await handle({ db, userId, ai: deps.ai(c.env) });
 		} finally {
 			if (close) c.executionCtx.waitUntil(close());
 		}

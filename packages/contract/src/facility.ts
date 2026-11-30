@@ -56,6 +56,15 @@ export const facilityListInputSchema = z.object({
 	minCapacity: z.coerce.number().int().min(1).optional(),
 });
 
+export const facilityRecommendInputSchema = z.object({
+	category: partyCategorySchema,
+	sport: sportSchema.optional(),
+	title: z.string().trim().max(60).default(""),
+	description: z.string().trim().max(500).default(""),
+	/** 모집 인원. 이보다 작은 시설은 후보에서 뺍니다. */
+	capacity: z.number().int().min(2).max(20).optional(),
+});
+
 export const facilityContract = {
 	list: oc
 		.route({
@@ -66,6 +75,20 @@ export const facilityContract = {
 		})
 		.input(facilityListInputSchema)
 		.output(z.array(facilitySchema)),
+	/**
+	 * 모임 내용에 맞는 시설을 AI(Gemini)가 가까운 후보 중에서 골라 이유와 함께 줍니다.
+	 * 후보에 없는 시설은 나오지 않습니다. AI를 못 쓰면 AI_UNAVAILABLE입니다.
+	 */
+	recommend: oc
+		.route({
+			method: "POST",
+			path: "/facilities/recommend",
+			summary: "AI facility picks for a party",
+			tags: ["facilities"],
+		})
+		.errors({ AI_UNAVAILABLE: { status: 503, message: "AI recommendation is unavailable" } })
+		.input(facilityRecommendInputSchema)
+		.output(z.array(z.object({ facility: facilitySchema, reason: z.string() }))),
 	get: oc
 		.route({
 			method: "GET",

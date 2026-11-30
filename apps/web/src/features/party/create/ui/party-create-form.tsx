@@ -1,6 +1,7 @@
 import type { Sport } from "@app/contract";
 import { partyCreateInputSchema } from "@app/contract";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import {
 } from "@/entities/facility";
 import { type PartyCategory, partyCategoryLabels } from "@/entities/party";
 import { useMeQuery } from "@/entities/session";
+import { orpc } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import {
 	Button,
@@ -27,14 +29,13 @@ import {
 } from "@/shared/ui";
 import { defaultSchedule } from "../model/schedule";
 import { useCreateParty } from "../model/use-create-party";
+import { AiPicks } from "./ai-picks";
 import { FacilitySearchDialog } from "./facility-search-dialog";
 import { ScheduleField } from "./schedule-field";
 import { TagField } from "./tag-field";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
 const sports = Object.entries(sportLabels) as [Sport, string][];
-
-const comingSoon = () => toast("곧 쓸 수 있어요");
 
 type PartyCreateFormProps = {
 	/** 스크롤 영역 맨 위에 그릴 화면 제목. */
@@ -54,6 +55,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 		handleSubmit,
 		watch,
 		setValue,
+		getValues,
 		formState: { errors },
 	} = useForm({
 		resolver: zodResolver(partyCreateInputSchema),
@@ -87,6 +89,27 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 	const pick = (facility: Facility) => {
 		setPicked(facility);
 		setValue("facilityId", facility.id, { shouldValidate: true });
+	};
+
+	const recommend = useMutation(
+		orpc.facility.recommend.mutationOptions({
+			onError: () =>
+				toast.error("AI 추천을 불러오지 못했어요. 거리순 추천과 직접 검색은 그대로 쓸 수 있어요."),
+		}),
+	);
+	const askAi = () => {
+		if (!category) {
+			toast("무엇을 함께 할지 먼저 골라주세요");
+			return;
+		}
+		const { title, description } = getValues();
+		recommend.mutate({
+			category,
+			sport: category === "sports" ? sport : undefined,
+			title,
+			description,
+			capacity: minCapacity,
+		});
 	};
 	const me = useMeQuery();
 
@@ -134,6 +157,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 											onClick={() => {
 												field.onChange(value);
 												setSport(undefined);
+												recommend.reset();
 											}}
 										>
 											{label}
@@ -147,11 +171,24 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 
 				{category === "sports" && (
 					<fieldset className="-mt-2 flex gap-2 overflow-x-auto" aria-label="운동 종목">
-						<Chip selected={!sport} onClick={() => setSport(undefined)}>
+						<Chip
+							selected={!sport}
+							onClick={() => {
+								setSport(undefined);
+								recommend.reset();
+							}}
+						>
 							전체 종목
 						</Chip>
 						{sports.map(([value, label]) => (
-							<Chip key={value} selected={sport === value} onClick={() => setSport(value)}>
+							<Chip
+								key={value}
+								selected={sport === value}
+								onClick={() => {
+									setSport(value);
+									recommend.reset();
+								}}
+							>
 								{label}
 							</Chip>
 						))}
@@ -201,11 +238,15 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 							조건에 맞는 시설이 근처에 없어요. 모집 인원이나 종목을 바꾸거나 직접 검색해보세요.
 						</p>
 					)}
-					{selectedFacility && <FacilityInfo facility={selectedFacility} />}
 					<div className="flex gap-2">
-						<button type="button" className={secondaryButtonClass} onClick={comingSoon}>
+						<button
+							type="button"
+							className={secondaryButtonClass}
+							disabled={recommend.isPending}
+							onClick={askAi}
+						>
 							<img src={sparkleIcon} alt="" width={16} height={16} />
-							AI 추천
+							{recommend.isPending ? "AI가 고르는 중…" : "AI 추천"}
 						</button>
 						<FacilitySearchDialog
 							className={secondaryButtonClass}
@@ -215,6 +256,10 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 							직접 검색하기
 						</FacilitySearchDialog>
 					</div>
+					{recommend.data && (
+						<AiPicks picks={recommend.data} selectedId={facilityId} onPick={pick} />
+					)}
+					{selectedFacility && <FacilityInfo facility={selectedFacility} />}
 				</section>
 
 				<div className="flex gap-3">
