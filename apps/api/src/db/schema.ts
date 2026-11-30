@@ -1,7 +1,18 @@
 // Drizzle table definitions (Supabase Postgres). Add tables here, then run `bun run db:generate`.
 import type { PartyCategory, PostCategory } from "@app/contract";
 import { sql } from "drizzle-orm";
-import { customType, date, integer, jsonb, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import {
+	boolean,
+	customType,
+	date,
+	doublePrecision,
+	integer,
+	jsonb,
+	pgTable,
+	text,
+	unique,
+	uuid,
+} from "drizzle-orm/pg-core";
 import { authUsers } from "drizzle-orm/supabase";
 
 /** 시각은 timestamptz로 저장하고, 계약대로 ISO 문자열로 꺼냅니다. */
@@ -26,18 +37,44 @@ export const profiles = pgTable("profiles", {
 		.primaryKey()
 		.references(() => authUsers.id, { onDelete: "cascade" }),
 	nickname: text("nickname").notNull(),
+	/** 내 장소. 가까운 시설을 고르는 기준입니다. 처음에는 고양시 덕양구 행신동입니다. */
+	placeName: text("place_name").notNull().default("고양시 덕양구 행신동"),
+	placeLat: doublePrecision("place_lat").notNull().default(37.6304),
+	placeLng: doublePrecision("place_lng").notNull().default(126.8378),
 	createdAt: createdAt(),
 }).enableRLS();
 
-/** 공공시설. `rank`가 작을수록 내 장소에서 가깝습니다. */
+/**
+ * 공공시설. 전국공공시설개방정보표준데이터(data.go.kr 15013117)를
+ * `bun run db:import-facilities`로 적재합니다. `name`은 빌리는 공간(예: 동아리실),
+ * `venue`는 그 공간이 있는 건물입니다.
+ */
 export const facilities = pgTable("facilities", {
 	id: id(),
 	name: text("name").notNull(),
-	category: text("category").$type<PartyCategory>().notNull(),
-	area: text("area").notNull(),
-	access: text("access").notNull(),
-	feature: text("feature"),
-	rank: integer("rank").notNull().default(0),
+	venue: text("venue").notNull(),
+	/** 원본 유형(오타만 고침). 여러 개면 "회의실+강의실". */
+	type: text("type").notNull(),
+	/** 어울리는 모임 목적. 비어 있으면 추천에는 안 나오고 검색으로만 찾습니다. */
+	categories: text("categories").array().$type<PartyCategory[]>().notNull(),
+	sido: text("sido").notNull(),
+	sigungu: text("sigungu").notNull(),
+	dong: text("dong"),
+	address: text("address").notNull(),
+	lat: doublePrecision("lat").notNull(),
+	lng: doublePrecision("lng").notNull(),
+	closedDays: text("closed_days"),
+	weekdayHours: text("weekday_hours"),
+	weekendHours: text("weekend_hours"),
+	isPaid: boolean("is_paid").notNull(),
+	fee: text("fee"),
+	capacity: integer("capacity"),
+	amenities: text("amenities"),
+	applyMethod: text("apply_method"),
+	phone: text("phone"),
+	homepage: text("homepage"),
+	manager: text("manager"),
+	dataDate: date("data_date", { mode: "string" }),
 }).enableRLS();
 
 export const parties = pgTable("parties", {

@@ -1,12 +1,15 @@
 // 데모 데이터를 Supabase에 (다시) 넣습니다: `bun run db:seed` (apps/api 또는 루트).
 // 여러 번 돌려도 됩니다. 사용자는 이메일로 찾아서 없을 때만 만들고, 나머지 행은
 // id 기준으로 덮어씁니다. 모임 일정과 대화 시각은 실행 시점(한국 시간) 기준으로 다시 잡힙니다.
+
+import type { PartyCategory } from "@app/contract";
 import { createClient } from "@supabase/supabase-js";
-import { sql } from "drizzle-orm";
+import { and, arrayContains, asc, ilike, or, sql } from "drizzle-orm";
 import type { PgColumn, PgInsertValue, PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../src/db/schema";
+import { distanceMetersSql, facilityLabel } from "../src/geo";
 
 const env = (name: string) => {
 	const value = process.env[name];
@@ -75,99 +78,44 @@ const host = (nickname: string) => {
 	return id;
 };
 
-// 내 장소(고양시 덕양구 행신동)에서 가까운 순서가 rank입니다.
-const facilities: (typeof schema.facilities.$inferInsert)[] = [
-	{
-		id: "fac-badminton",
-		name: "구민체육관 배드민턴장",
-		category: "sports",
-		area: "행신동",
-		access: "도보 6분",
-		feature: "배드민턴 코트",
-		rank: 1,
-	},
-	{
-		id: "fac-gym",
-		name: "행신 공공체육관",
-		category: "sports",
-		area: "행신동",
-		access: "도보 12분",
-		feature: "실내 코트",
-		rank: 2,
-	},
-	{
-		id: "fac-sports-center",
-		name: "덕양 국민체육센터",
-		category: "sports",
-		area: "행신동 주변",
-		access: "대중교통 15분",
-		feature: null,
-		rank: 3,
-	},
-	{
-		id: "fac-futsal",
-		name: "체육공원 풋살장",
-		category: "sports",
-		area: "행신동 주변",
-		access: "대중교통 20분",
-		feature: "인조잔디 구장",
-		rank: 4,
-	},
-	{
-		id: "fac-seminar",
-		name: "구립도서관 세미나실",
-		category: "study",
-		area: "행신동",
-		access: "도보 8분",
-		feature: "6인 세미나실",
-		rank: 1,
-	},
-	{
-		id: "fac-study-room",
-		name: "행신동 행정복지센터 공유공간",
-		category: "study",
-		area: "행신동",
-		access: "도보 10분",
-		feature: "스터디룸",
-		rank: 2,
-	},
-	{
-		id: "fac-practice",
-		name: "청소년수련관 연습실",
-		category: "music",
-		area: "행신동",
-		access: "도보 9분",
-		feature: "합주실",
-		rank: 1,
-	},
-	{
-		id: "fac-culture-hall",
-		name: "덕양 문화의집 음악실",
-		category: "music",
-		area: "행신동 주변",
-		access: "대중교통 14분",
-		feature: "피아노 구비",
-		rank: 2,
-	},
-	{
-		id: "fac-book-cafe",
-		name: "시립도서관 북카페",
-		category: "culture",
-		area: "행신동",
-		access: "도보 11분",
-		feature: "모임 테이블",
-		rank: 1,
-	},
-	{
-		id: "fac-art-room",
-		name: "주민자치센터 공예실",
-		category: "culture",
-		area: "행신동 주변",
-		access: "대중교통 12분",
-		feature: "작업 테이블",
-		rank: 2,
-	},
-];
+// 데모 모임은 데모 계정의 내 장소(기본값 고양시 덕양구 행신동)에서 가장 가까운 실제
+// 공공시설에 엽니다. 시설은 `bun run db:import-facilities`로 먼저 적재돼 있어야 합니다.
+const demoPlace = { lat: 37.6304, lng: 126.8378 };
+const distance = distanceMetersSql(schema.facilities.lat, schema.facilities.lng, demoPlace);
+
+/** 목적이 맞는 가장 가까운 시설. 이름·유형에 `hints` 중 하나가 들어간 곳을 먼저 찾습니다. */
+async function nearest(category: PartyCategory, hints: string[] = []) {
+	for (const hint of [...hints, null]) {
+		const [found] = await db
+			.select({
+				id: schema.facilities.id,
+				name: schema.facilities.name,
+				venue: schema.facilities.venue,
+			})
+			.from(schema.facilities)
+			.where(
+				and(
+					arrayContains(schema.facilities.categories, [category]),
+					hint
+						? or(
+								ilike(schema.facilities.name, `%${hint}%`),
+								ilike(schema.facilities.type, `%${hint}%`),
+							)
+						: undefined,
+				),
+			)
+			.orderBy(asc(distance))
+			.limit(1);
+		if (found) return { facilityId: found.id, place: facilityLabel(found) };
+	}
+	throw new Error(`${category} 시설이 없어요. 먼저 bun run db:import-facilities를 실행하세요`);
+}
+
+const badminton = await nearest("sports", ["배드민턴"]);
+const futsal = await nearest("sports", ["풋살", "축구"]);
+const studyRoom = await nearest("study", ["도서관", "회의실"]);
+const practice = await nearest("music", ["연습", "음악"]);
+const bookClub = await nearest("culture", ["도서관", "북카페"]);
 
 const parties: (typeof schema.parties.$inferInsert)[] = [
 	{
@@ -175,8 +123,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 		title: "같이 배드민턴 하실 고양시 분 모음~",
 		category: "sports",
 		hostId: host("주말랠리"),
-		facilityId: "fac-badminton",
-		place: "구민체육관 배드민턴장",
+		...badminton,
 		description:
 			"처음이신 분도 환영해요! 가볍게 랠리하고 시간 맞는 분들과 함께 즐겨요. 라켓은 챙겨주세요.",
 		startsAt: kst(0, 13),
@@ -191,8 +138,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 		title: "도서관에서 같이 토익 공부해요",
 		category: "study",
 		hostId: host("토익D-30"),
-		facilityId: "fac-seminar",
-		place: "구립도서관 세미나실",
+		...studyRoom,
 		description: "한 달 동안 같은 시간에 모여서 공부해요.",
 		startsAt: kst(1, 14),
 		endsAt: kst(1, 17),
@@ -206,8 +152,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 		title: "주말에 가볍게 합주하실 분!",
 		category: "music",
 		hostId: host("동네기타"),
-		facilityId: "fac-practice",
-		place: "청소년수련관 연습실",
+		...practice,
 		description: "아는 곡 몇 개 맞춰보고 가볍게 즐겨요.",
 		startsAt: kst(daysUntil(6), 13),
 		endsAt: kst(daysUntil(6), 15),
@@ -221,8 +166,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 		title: "한 달에 한 권, 동네 독서 모임",
 		category: "culture",
 		hostId: host("책읽는밤"),
-		facilityId: "fac-book-cafe",
-		place: "시립도서관 북카페",
+		...bookClub,
 		description: "이번 달 책을 읽고 이야기 나눠요.",
 		startsAt: kst(daysUntil(0), 19),
 		endsAt: kst(daysUntil(0), 21),
@@ -236,8 +180,7 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 		title: "평일 저녁 풋살 한 판 하실 분",
 		category: "sports",
 		hostId: host("골때리는이웃"),
-		facilityId: "fac-futsal",
-		place: "체육공원 풋살장",
+		...futsal,
 		description: "경력 상관없이 즐겁게 뛰어요.",
 		startsAt: kst(2, 19),
 		endsAt: kst(2, 21),
@@ -295,7 +238,7 @@ const visits: (typeof schema.visits.$inferInsert)[] = [
 	{
 		id: "seed-visit-1",
 		userId: meId,
-		facilityId: "fac-badminton",
+		facilityId: badminton.facilityId,
 		visitedOn: "2026-10-25",
 		note: "셔틀러님과 단식",
 		companionCount: 1,
@@ -303,7 +246,7 @@ const visits: (typeof schema.visits.$inferInsert)[] = [
 	{
 		id: "seed-visit-2",
 		userId: meId,
-		facilityId: "fac-seminar",
+		facilityId: studyRoom.facilityId,
 		visitedOn: "2026-11-02",
 		note: "토익D-30님 외 1명",
 		companionCount: 2,
@@ -313,7 +256,7 @@ const reviews: (typeof schema.reviews.$inferInsert)[] = [
 	{
 		id: "seed-review-1",
 		userId: meId,
-		facilityId: "fac-seminar",
+		facilityId: studyRoom.facilityId,
 		body: "오전에는 자리가 넉넉해요. 콘센트는 창가 쪽에 있어요.",
 		createdAt: "2026-11-02T09:00:00.000Z",
 	},
@@ -378,7 +321,6 @@ async function upsert<T extends SeedTable>(table: T, rows: PgInsertValue<T>[]) {
 		.onConflictDoUpdate({ target: table.id, set: overwrite(keys) as PgUpdateSetSource<T> });
 }
 
-await upsert(schema.facilities, facilities);
 await upsert(schema.parties, parties);
 await upsert(schema.posts, posts);
 await upsert(schema.visits, visits);

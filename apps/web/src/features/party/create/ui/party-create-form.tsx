@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { FacilityOption, useFacilitiesQuery } from "@/entities/facility";
 import { type PartyCategory, partyCategoryLabels } from "@/entities/party";
+import { useMeQuery } from "@/entities/session";
 import { cn } from "@/shared/lib";
 import {
 	Button,
@@ -23,9 +24,6 @@ import { ScheduleField } from "./schedule-field";
 import { TagField } from "./tag-field";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
-
-/** 아직 내 장소를 바꿀 수 없어서 고정입니다. */
-const MY_PLACE = "고양시 덕양구 행신동";
 
 const comingSoon = () => toast("곧 쓸 수 있어요");
 
@@ -61,6 +59,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 	const category = watch("category");
 	const facilityId = watch("facilityId");
 	const facilities = useFacilitiesQuery(category);
+	const me = useMeQuery();
 
 	// 목적을 바꾸면 가장 가까운 시설을 먼저 골라둡니다.
 	useEffect(() => {
@@ -116,7 +115,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 
 				<Field label="내 장소" hint="내 장소를 기준으로 가까운 시설을 추천해요.">
 					<div className="flex items-center gap-3 rounded-[10px] bg-card p-[13px] text-sm leading-5">
-						<span className="flex-1">{MY_PLACE}</span>
+						<span className="flex-1">{me.data?.place.name ?? " "}</span>
 						<button
 							type="button"
 							className="text-[13px] font-medium text-black"

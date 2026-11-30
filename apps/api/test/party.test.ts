@@ -2,6 +2,7 @@ import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
 import { clientAs, createUser, db } from "./client";
+import { insertFacility } from "./fixtures";
 
 let hostId: string;
 let meId: string;
@@ -16,13 +17,7 @@ const base = {
 beforeAll(async () => {
 	hostId = await createUser("테스터");
 	meId = await createUser("나");
-	await db.insert(schema.facilities).values({
-		id: "fac-1",
-		name: "구민체육관 배드민턴장",
-		category: "sports",
-		area: "행신동",
-		access: "도보 6분",
-	});
+	await insertFacility("fac-1", { name: "배드민턴장", venue: "구민체육관" });
 	await db.insert(schema.parties).values([
 		{
 			...base,

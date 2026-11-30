@@ -21,7 +21,11 @@ src/router.ts        루트 라우터, 계약 네임스페이스당 키 하나
 src/routers/<ns>.ts  계약 네임스페이스당 파일 하나
 src/db/schema.ts     Drizzle 테이블(Postgres), DB의 단일 출처
 migrations/          생성된 SQL (drizzle-kit) + 직접 쓴 SQL(가입 트리거)
-scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입
+scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입 (실제 시설 기준)
+scripts/import-facilities.ts  공공시설 엑셀 → facilities 적재
+scripts/lib/facility-rows.ts  원본 행 정리·목적 분류(순수 함수, 테스트 있음)
+data/                공공데이터 원본 엑셀 (data.go.kr 15013117)
+src/geo.ts           거리 계산 SQL, "도보 N분" 같은 표시 규칙
 test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
 
@@ -29,6 +33,14 @@ test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 연결하고 응답 뒤에 닫습니다(Workers는 요청 사이에 소켓을 못 나눠 씀). 모든 테이블에
 RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
 수 없습니다. 데이터는 항상 이 API를 거칩니다.
+
+**공공시설:** data.go.kr의 "전국공공시설개방정보표준데이터"(15013117)를 엑셀로
+받아 `data/public-facilities-<날짜>.xls`로 두고 `bun run db:import-facilities`를
+돌립니다(분기마다 갱신). 같은 공간은 덮어쓰고, 원본에서 빠진 시설은 지우지 않습니다
+(모임이 가리킬 수 있어서). 목적(운동/공부/음악/문화)은 `facility-rows.ts`의 유형표와
+이름 낱말로 정하고, 다목적실처럼 여러 목적을 가질 수 있습니다. 어느 목적에도 안 맞는
+곳(주차장 등)은 추천에는 안 나오고 검색으로만 찾습니다. 가까운 순서는 사용자의
+내 장소(`profiles.place_*`, 기본값 행신동)에서 하버사인 직선거리로 SQL에서 정렬합니다.
 
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면

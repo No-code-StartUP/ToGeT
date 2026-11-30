@@ -2,6 +2,7 @@ import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
 import { clientAs, createUser, db } from "./client";
+import { insertFacility } from "./fixtures";
 
 let meId: string;
 let otherId: string;
@@ -9,10 +10,12 @@ let otherId: string;
 beforeAll(async () => {
 	meId = await createUser("나");
 	otherId = await createUser("다른이웃");
-	await db.insert(schema.facilities).values([
-		{ id: "gym", name: "구민체육관", category: "sports", area: "행신동", access: "도보 6분" },
-		{ id: "library", name: "구립도서관", category: "study", area: "행신동", access: "도보 8분" },
-	]);
+	await insertFacility("gym", { name: "구민체육관", venue: "구민체육관" });
+	await insertFacility("library", {
+		name: "구립도서관",
+		venue: "구립도서관",
+		categories: ["study"],
+	});
 	await db.insert(schema.visits).values([
 		{
 			id: "v1",

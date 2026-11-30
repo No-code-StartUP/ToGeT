@@ -1,5 +1,6 @@
 import { desc, eq, getTableColumns } from "drizzle-orm";
 import { type Db, schema } from "../db";
+import { facilityLabel } from "../geo";
 import { authed } from "../orpc";
 
 const { facilities, parties, profiles } = schema;
@@ -27,7 +28,7 @@ export const partyRouter = {
 
 		const [inserted] = await context.db
 			.insert(parties)
-			.values({ ...input, hostId: context.userId, place: facility.name, memberCount: 1 })
+			.values({ ...input, hostId: context.userId, place: facilityLabel(facility), memberCount: 1 })
 			.returning({ id: parties.id });
 		if (!inserted) throw new Error("Insert returned no row");
 		const [party] = await selectParties(context.db).where(eq(parties.id, inserted.id));

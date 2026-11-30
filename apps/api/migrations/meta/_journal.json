@@ -15,6 +15,27 @@
       "when": 1796024694929,
       "tag": "0001_auth_profile_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796032579421,
+      "tag": "0002_facilities_drop_mock_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796032581093,
+      "tag": "0003_clear_mock_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796032614896,
+      "tag": "0004_public_facilities",
+      "breakpoints": true
     }
   ]
 }

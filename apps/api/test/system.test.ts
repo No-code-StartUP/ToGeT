@@ -31,7 +31,11 @@ describe("auth", () => {
 
 	it("creates a profile with the sign-up nickname and returns it as me", async () => {
 		const id = await createUser("주말랠리");
-		expect(await clientAs(id).profile.me()).toEqual({ id, nickname: "주말랠리" });
+		expect(await clientAs(id).profile.me()).toEqual({
+			id,
+			nickname: "주말랠리",
+			place: { name: "고양시 덕양구 행신동", lat: 37.6304, lng: 126.8378 },
+		});
 	});
 
 	it("falls back to a generated nickname when none was given", async () => {

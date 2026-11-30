@@ -5,21 +5,41 @@ import { partyCategorySchema } from "./party-category";
 /** 모임을 열 수 있는 공공시설. 목록은 내 장소에서 가까운 순서입니다. */
 export const facilitySchema = z.object({
 	id: z.string(),
+	/** 빌리는 공간. 예: "행신도서관 동아리실" */
 	name: z.string(),
-	category: partyCategorySchema,
-	/** 동네 이름. 예: "행신동", "행신동 주변" */
+	/** 그 공간이 있는 건물. 예: "행신도서관" */
+	venue: z.string(),
+	/** 공공데이터의 시설 유형. 예: "회의실", "배드민턴장" */
+	type: z.string(),
+	/** 어울리는 모임 목적. 다목적실처럼 여러 개일 수 있습니다. */
+	categories: z.array(partyCategorySchema),
+	/** 동네 이름. 예: "행신동", 동을 모르면 "고양시 덕양구" */
 	area: z.string(),
-	/** 내 장소에서 가는 방법. 예: "도보 6분" */
+	address: z.string(),
+	/** 내 장소에서 직선거리(m). */
+	distanceMeters: z.number().int().min(0),
+	/** 거리를 사람이 읽는 말로. 예: "도보 6분", "3.2km" */
 	access: z.string(),
-	/** 시설 특징. 예: "배드민턴 코트" */
-	feature: z.string().nullable(),
 });
 
 export type Facility = z.infer<typeof facilitySchema>;
 
+export const facilityListInputSchema = z.object({
+	category: partyCategorySchema.optional(),
+	/** 이름·건물·유형·주소에 들어간 글자. */
+	query: z.string().trim().max(30).optional(),
+	// REST(쿼리 문자열)에서도 받을 수 있게 숫자로 바꿉니다.
+	limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
 export const facilityContract = {
 	list: oc
-		.route({ method: "GET", path: "/facilities", summary: "List facilities", tags: ["facilities"] })
-		.input(z.object({ category: partyCategorySchema.optional() }))
+		.route({
+			method: "GET",
+			path: "/facilities",
+			summary: "Nearby facilities",
+			tags: ["facilities"],
+		})
+		.input(facilityListInputSchema)
 		.output(z.array(facilitySchema)),
 };
