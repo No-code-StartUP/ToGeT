@@ -193,6 +193,14 @@ size="secondary"`를 씁니다. 아직 클래스를 직접 쓰는 곳(리뷰 버
 
 정보를 이어 붙일 때는 ` · `(가운데 점)을 씁니다.
 
+### 고르기·검색 창 (Dialog)
+
+지역 고르기, 시설 검색처럼 긴 목록에서 하나를 고를 때는 화면 이동 대신 `Dialog`를
+씁니다. `max-h-[80dvh]`, 위에 제목(18 bold), 왼쪽 돋보기 아이콘이 있는 검색칸
+(`fieldInputClass` + `border border-border pl-9`), 아래로 스크롤되는 목록입니다. 목록 한
+줄은 `rounded-lg px-2 py-2.5`, 누르면 `bg-secondary`. 비어 있을 때와 못 불러왔을 때는
+가운데 정렬 흐린 문구로 알려줍니다.
+
 ### 로그인 화면 (`pages/auth`)
 
 Stackflow 밖의 단독 화면입니다. `max-w-md` 가운데 정렬, `px-5 pt-14`, 로고(73×24)와
