@@ -2,13 +2,21 @@ import { basicUIPlugin } from "@stackflow/plugin-basic-ui";
 import { historySyncPlugin } from "@stackflow/plugin-history-sync";
 import { basicRendererPlugin } from "@stackflow/plugin-renderer-basic";
 import { stackflow } from "@stackflow/react";
+import { ChatPage } from "@/pages/chat";
+import { CommunityPage } from "@/pages/community";
 import { HomePage } from "@/pages/home";
+import { PartyCreatePage } from "@/pages/party-create";
+import { RecordsPage } from "@/pages/records";
 import { config } from "./config";
 
 export const { Stack } = stackflow({
 	config,
 	components: {
 		HomePage,
+		CommunityPage,
+		RecordsPage,
+		PartyCreatePage,
+		ChatPage,
 	},
 	plugins: [
 		basicRendererPlugin(),

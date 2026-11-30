@@ -1,59 +1,41 @@
-import { AppScreen } from "@stackflow/plugin-basic-ui";
 import type { ActivityComponentType } from "@stackflow/react";
-import { Fragment } from "react";
-import {
-	Button,
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "@/shared/ui";
-import { TodoBoard } from "@/widgets/todo-board";
-
-const STACK = [
-	{ label: "프론트엔드", value: "React 19 · Vite · Stackflow · Tailwind v4 · shadcn (Base UI)" },
-	{ label: "데이터", value: "TanStack Query + oRPC (타입이 자동으로 맞는 API 호출)" },
-	{ label: "API", value: "Hono on Cloudflare Workers" },
-	{ label: "DB", value: "Cloudflare D1 (SQLite) + Drizzle ORM" },
-	{ label: "구조", value: "Feature-Sliced Design · Bun workspaces · Turborepo" },
-	{ label: "품질", value: "Biome · Steiger · knip · Vitest · lefthook" },
-];
+import { useFlow } from "@stackflow/react";
+import { ChevronDown } from "lucide-react";
+import { toast } from "sonner";
+import { locationStarIcon, togetLogo } from "@/shared/ui";
+import { PartyFeed } from "@/widgets/party-feed";
+import { TabLayout } from "@/widgets/tab-layout";
 
 export const HomePage: ActivityComponentType<"HomePage"> = () => {
+	const { push } = useFlow();
+
 	return (
-		<AppScreen appBar={{ title: "Home" }}>
-			<main className="flex flex-col items-center gap-8 p-8">
-				<div className="flex items-center gap-2">
-					<h1 className="text-2xl font-bold">App</h1>
-					<Dialog>
-						<DialogTrigger render={<Button variant="ghost" size="sm" />}>
-							이 템플릿에 대해
-						</DialogTrigger>
-						<DialogContent>
-							<DialogHeader>
-								<DialogTitle>이 템플릿에 대해</DialogTitle>
-								<DialogDescription>
-									프론트엔드와 API를 한 저장소에서 관리하는 Bun + Turborepo 모노레포 스타터입니다.
-								</DialogDescription>
-							</DialogHeader>
-							<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-								{STACK.map(({ label, value }) => (
-									<Fragment key={label}>
-										<dt className="font-medium text-muted-foreground">{label}</dt>
-										<dd>{value}</dd>
-									</Fragment>
-								))}
-							</dl>
-							<p className="text-xs text-muted-foreground">
-								API 문서는 /api/docs, 작업 규칙은 저장소의 AGENTS.md를 참고하세요.
-							</p>
-						</DialogContent>
-					</Dialog>
-				</div>
-				<TodoBoard />
-			</main>
-		</AppScreen>
+		<TabLayout
+			current="HomePage"
+			fab={{ label: "모임 글 등록", onClick: () => push("PartyCreatePage", {}) }}
+		>
+			<header className="flex flex-col gap-4">
+				<h1 className="flex h-[31px] items-center">
+					<img src={togetLogo} alt="ToGeT" width={58} height={19} />
+				</h1>
+				<button
+					type="button"
+					className="flex w-fit items-center gap-0.5"
+					aria-label="동네 선택: 고양시"
+					onClick={() => toast("곧 다른 동네도 고를 수 있어요")}
+				>
+					<img src={locationStarIcon} alt="" width={21} height={21} />
+					<span className="text-[22px] leading-[31px] font-bold text-primary">고양시</span>
+					<ChevronDown
+						className="ml-2 size-6 text-muted-foreground"
+						strokeWidth={1.5}
+						aria-hidden
+					/>
+				</button>
+			</header>
+			<div className="mt-4">
+				<PartyFeed />
+			</div>
+		</TabLayout>
 	);
 };

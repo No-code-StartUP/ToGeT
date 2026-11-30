@@ -10,8 +10,7 @@ Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contrac
 ## 구조
 
 파일 목록이 아니라 역할입니다. `routers/`와 `test/` 아래 파일은 도메인에 따라
-바뀝니다(템플릿에는 복사용 샘플 `todo` 네임스페이스가 들어 있고, 이후
-삭제합니다).
+바뀝니다.
 
 ```
 src/index.ts         Hono 앱 + RPC/OpenAPI 핸들러 (Workers용 default export)
@@ -23,6 +22,11 @@ migrations/          생성된 SQL (drizzle-kit), wrangler가 적용
 seed.sql             로컬 데모 데이터 (INSERT OR IGNORE), 직접 바꿔 쓰세요
 test/<ns>.test.ts    새 D1에 대해 workerd 안에서 실행되는 Vitest
 ```
+
+로그인이 아직 없어서 앱을 쓰는 사람은 한 명(`src/me.ts`의 `ME_NAME`)입니다. 모임
+글 작성자, 이용 기록, 채팅의 "me"가 모두 이 사람입니다. 인증을 붙이면 `Context`로
+옮기세요. 테스트는 `test/client.ts`의 `client`(타입이 있는 oRPC 클라이언트)와
+`db`(데이터를 직접 넣을 때)를 씁니다.
 
 바인딩(KV, R2, 큐, 시크릿)이나 요청 컨텍스트(예: 인증 도입 후 현재 사용자)가
 더 필요해지면 `wrangler.jsonc` / `src/orpc.ts`의 `Context`에 추가하고 여기에

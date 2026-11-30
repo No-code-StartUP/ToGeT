@@ -11,6 +11,11 @@
   없는 프리미티브는 `ui/button.tsx` 패턴을 따름). Base UI는 Radix의 `asChild`가
   아니라 `render` prop으로 조합합니다:
   `<DialogTrigger render={<Button variant="ghost" />}>`.
+  `Chip`(필터·목적·태그 칩)과 `SortLabel`(거리순 ▼)은 화면 여러 곳에서 쓰는
+  ToGeT 공용 조각입니다.
+  Figma에서 내보낸 로고/아이콘 SVG는 `ui/icons/`에 두고 `ui/index.ts`에서 URL로
+  export합니다(`<img src={togetLogo} width height alt>`). lucide에 같은 아이콘이
+  있으면 lucide를 씁니다. 이 SVG들은 Biome 검사에서 제외됩니다.
 - `api/`: 타입이 있는 oRPC `client`, 그 TanStack Query 헬퍼 `orpc`, 그리고
   단일 `queryClient`.
 - `lib/`: 작은 순수 헬퍼(`cn`, 설정된 `dayjs`). 추가하기 전에

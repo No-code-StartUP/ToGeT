@@ -16,7 +16,8 @@
 			"!**/.turbo",
 			"!**/.wrangler",
 			"!**/worker-configuration.d.ts",
-			"!**/migrations"
+			"!**/migrations",
+			"!**/shared/ui/icons/*.svg"
 		]
 	},
 	"formatter": {

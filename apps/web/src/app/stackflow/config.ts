@@ -8,11 +8,21 @@ import { defineConfig } from "@stackflow/config";
 declare module "@stackflow/config" {
 	interface Register {
 		HomePage: Record<string, never>;
+		CommunityPage: Record<string, never>;
+		RecordsPage: Record<string, never>;
+		PartyCreatePage: Record<string, never>;
+		ChatPage: { partyId: string };
 	}
 }
 
 export const config = defineConfig({
-	activities: [{ name: "HomePage", route: "/" }],
+	activities: [
+		{ name: "HomePage", route: "/" },
+		{ name: "CommunityPage", route: "/community" },
+		{ name: "RecordsPage", route: "/records" },
+		{ name: "PartyCreatePage", route: "/parties/new" },
+		{ name: "ChatPage", route: "/parties/:partyId/chat" },
+	],
 	initialActivity: () => "HomePage",
 	transitionDuration: 350,
 });

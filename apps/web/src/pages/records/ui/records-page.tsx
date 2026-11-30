@@ -1,0 +1,73 @@
+import type { ActivityComponentType } from "@stackflow/react";
+import { type RecordOverview, useRecordOverviewQuery, VisitRow } from "@/entities/record";
+import { ReviewForm } from "@/features/record/review";
+import { Skeleton } from "@/shared/ui";
+import { TabLayout } from "@/widgets/tab-layout";
+
+export const RecordsPage: ActivityComponentType<"RecordsPage"> = () => {
+	const { data, isPending, isError } = useRecordOverviewQuery();
+
+	return (
+		<TabLayout current="RecordsPage">
+			<div className="-mx-1 flex flex-col gap-5">
+				<h1 className="text-xl leading-[29px] font-bold text-primary">기록</h1>
+				{isPending ? (
+					<>
+						<Skeleton className="h-[77px] rounded-2xl bg-card" />
+						<Skeleton className="h-[207px] rounded-2xl bg-card" />
+					</>
+				) : isError ? (
+					<p className="py-10 text-center text-sm text-muted-foreground">
+						기록을 불러오지 못했어요.
+					</p>
+				) : (
+					<RecordContent overview={data} />
+				)}
+			</div>
+		</TabLayout>
+	);
+};
+
+function RecordContent({ overview }: { overview: RecordOverview }) {
+	const stats = [
+		{ value: `${overview.trustScore}/10`, label: "믿음 지수" },
+		{ value: `${overview.neighborCount}명`, label: "함께한 이웃" },
+		{ value: `${overview.facilityCount}곳`, label: "다녀온 시설" },
+	];
+
+	return (
+		<>
+			<dl className="grid grid-cols-3 rounded-2xl bg-card p-4">
+				{stats.map(({ value, label }) => (
+					<div key={label} className="flex flex-col-reverse gap-1">
+						<dt className="text-[11px] leading-[15px] font-medium text-muted-foreground">
+							{label}
+						</dt>
+						<dd className="text-lg leading-[25px] font-bold text-black">{value}</dd>
+					</div>
+				))}
+			</dl>
+
+			{overview.reviewTarget && (
+				<ReviewForm
+					key={overview.reviewTarget.facilityId}
+					facilityId={overview.reviewTarget.facilityId}
+					facilityName={overview.reviewTarget.facilityName}
+				/>
+			)}
+
+			<section className="flex flex-col gap-3" aria-labelledby="visits-title">
+				<h2 id="visits-title" className="text-lg leading-[25px] font-bold">
+					다녀온 시설
+				</h2>
+				{overview.visits.length === 0 ? (
+					<p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
+						모임에 다녀오면 여기에 쌓여요.
+					</p>
+				) : (
+					overview.visits.map((visit) => <VisitRow key={visit.id} visit={visit} />)
+				)}
+			</section>
+		</>
+	);
+}

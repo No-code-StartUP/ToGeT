@@ -1,0 +1,29 @@
+import type { Facility } from "../model/types";
+
+type FacilityOptionProps = {
+	facility: Facility;
+	/** 같은 목록의 라디오 버튼끼리 공유하는 이름. */
+	name: string;
+	selected: boolean;
+	onSelect: () => void;
+};
+
+/** 시설 추천 목록의 한 줄(라디오 버튼). 고른 시설은 브랜드 색 테두리가 생깁니다. */
+export function FacilityOption({ facility, name, selected, onSelect }: FacilityOptionProps) {
+	return (
+		<label className="flex cursor-pointer flex-col gap-1 rounded-xl border border-transparent bg-card p-[13px] transition-colors has-checked:border-brand has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
+			<input
+				type="radio"
+				name={name}
+				value={facility.id}
+				checked={selected}
+				onChange={onSelect}
+				className="sr-only"
+			/>
+			<span className="text-sm leading-5 font-bold">{facility.name}</span>
+			<span className="text-xs leading-[17px] text-muted-foreground">
+				{[facility.area, facility.access, facility.feature].filter(Boolean).join(" · ")}
+			</span>
+		</label>
+	);
+}
