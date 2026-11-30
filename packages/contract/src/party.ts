@@ -9,6 +9,8 @@ export const partySchema = z.object({
 	id: z.string(),
 	title: z.string().trim().min(1, "제목을 입력해주세요").max(60, "60자 이내로 입력해주세요"),
 	category: partyCategorySchema,
+	/** 모임을 연 사람. 내 모임인지는 `hostId`를 내 id와 비교합니다. */
+	hostId: z.string(),
 	/** 모임을 연 사람의 닉네임. */
 	hostName: z.string(),
 	facilityId: z.string().nullable(),

@@ -13,7 +13,7 @@ export const chatMessageSchema = z.object({
 
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 
-/** 모임 하나를 두고 모임장과 나누는 1:1 대화방. */
+/** 모임 하나를 두고 참여하려는 사람과 모임장이 나누는 1:1 대화방. */
 export const chatRoomSchema = z.object({
 	id: z.string(),
 	partnerName: z.string(),
@@ -30,7 +30,7 @@ export type ChatRoom = z.infer<typeof chatRoomSchema>;
 export const chatSendInputSchema = chatMessageSchema.pick({ roomId: true, body: true });
 
 export const chatContract = {
-	/** 모임의 대화방을 엽니다. 없으면 새로 만듭니다. */
+	/** 모임장과의 대화방을 엽니다. 없으면 새로 만듭니다. 내 모임에서는 열 수 없습니다. */
 	room: oc
 		.route({
 			method: "GET",
@@ -38,7 +38,10 @@ export const chatContract = {
 			summary: "Open a chat room",
 			tags: ["chat"],
 		})
-		.errors({ NOT_FOUND: { message: "Party not found" } })
+		.errors({
+			NOT_FOUND: { message: "Party not found" },
+			OWN_PARTY: { status: 409, message: "This is your own party" },
+		})
 		.input(z.object({ partyId: z.string() }))
 		.output(chatRoomSchema),
 	send: oc

@@ -1,0 +1,5 @@
+# 저장소의 텍스트 파일은 OS와 상관없이 LF로 꺼냅니다(Biome 포맷, lefthook 셸 스크립트가 LF 기준).
+* text=auto eol=lf
+*.xlsx binary
+*.png binary
+*.svg text eol=lf

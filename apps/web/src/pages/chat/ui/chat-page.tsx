@@ -1,3 +1,4 @@
+import { isDefinedError } from "@orpc/client";
 import { AppScreen } from "@stackflow/plugin-basic-ui";
 import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
@@ -14,7 +15,7 @@ const comingSoon = () => toast("곧 쓸 수 있어요");
 
 export const ChatPage: ActivityComponentType<"ChatPage"> = ({ params }) => {
 	const { pop } = useFlow();
-	const { data: room, isPending, isError } = useChatRoomQuery(params.partyId);
+	const { data: room, isPending, isError, error } = useChatRoomQuery(params.partyId);
 
 	return (
 		<AppScreen backgroundColor="var(--background)">
@@ -42,7 +43,9 @@ export const ChatPage: ActivityComponentType<"ChatPage"> = ({ params }) => {
 					</div>
 				) : isError ? (
 					<p className="flex-1 py-10 text-center text-sm text-muted-foreground">
-						대화방을 열지 못했어요.
+						{isDefinedError(error) && error.code === "OWN_PARTY"
+							? "내가 연 모임에는 대화방이 없어요."
+							: "대화방을 열지 못했어요."}
 					</p>
 				) : (
 					<>

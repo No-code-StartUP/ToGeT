@@ -25,7 +25,7 @@ AI 에이전트가 코드 대부분을 작성하는 환경에서 빠르게 만�
 
 ```
 apps/web/            Vite + React 19 SPA (Stackflow, TanStack Query, shadcn, FSD)
-apps/api/            Cloudflare Workers 위의 Hono, oRPC 라우터, Drizzle + D1
+apps/api/            Cloudflare Workers 위의 Hono, oRPC 라우터, Drizzle + Supabase Postgres
 packages/contract/   web과 api가 공유하는 zod 스키마 + oRPC 계약
 ```
 
@@ -41,17 +41,28 @@ packages/contract/   web과 api가 공유하는 zod 스키마 + oRPC 계약
 ## 명령어 (저장소 루트에서 실행)
 
 ```bash
-bun run setup        # 최초 1회: 설치 + 로컬 DB 마이그레이션 + 시드 데이터
+bun run setup        # 최초 1회: 설치 + Supabase 마이그레이션 + 시드 데이터 (비밀값 파일 먼저, 아래 참고)
 bun run dev          # web :3000, api :8787 (web이 /api를 api로 프록시)
 bun run check        # lint + typecheck + arch:lint + test + knip. 완료라고 말하기 전에 실행
 bun run build        # web 빌드 후, 그것을 포함한 api dry-run 번들
-bun run deploy       # build → wrangler deploy → 원격 D1 마이그레이션 (`wrangler login` 필요)
+bun run deploy       # build → wrangler deploy (`wrangler login`, 시크릿 등록 필요)
 bun run lint:fix     # 포맷/import 순서 자동 수정
 bun run db:generate  # apps/api/src/db/schema.ts 변경으로부터 SQL 마이그레이션 생성
-bun run db:migrate   # 로컬 D1에 마이그레이션 적용
-bun run db:seed      # 로컬 D1에 데모 데이터 (재)삽입
+bun run db:migrate   # Supabase에 마이그레이션 적용
+bun run db:seed      # Supabase에 데모 사용자·데이터 (재)삽입
 bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-case | group/name>
 ```
+
+### 비밀값 파일 (git에 올리지 않음)
+
+- `apps/api/.dev.vars`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`(트랜잭션
+  풀러 6543), `DIRECT_DATABASE_URL`(세션 풀러 5432, 마이그레이션·시드용),
+  `GEMINI_API_KEY`. 이름을 바꾸거나 더하면 `bun run --filter @app/api cf-typegen`.
+- `apps/web/.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+  브라우저에 노출되므로 publishable 키만 둡니다.
+
+DB는 로컬이 아니라 **Supabase 프로젝트 하나**입니다. `db:migrate`, `db:seed`는 그
+프로젝트에 바로 적용됩니다. 데모 계정은 `demo@toget.dev` / `toget-demo-1234`입니다.
 
 `bun run check`는 pre-commit 훅과 같은 검사를 저장소 전체에 대해 실행합니다.
 통과할지 추측하지 말고, 사소하지 않은 변경 후에는 실행하세요. `bun run dev`

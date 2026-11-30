@@ -14,7 +14,8 @@
 | 공용 훅 (useLocalStorage, useDebounce, useMediaQuery, useClickOutside) | `usehooks-ts` |
 | 접근성 있는 dialog/dropdown/tooltip/select 등 | `bunx shadcn@latest add <component>`. Base UI 기반으로 `shared/ui`에 생성. 포커스 트랩 모달이나 커스텀 드롭다운을 직접 만들지 않음 |
 | 아이콘 | `lucide-react` (shadcn의 기본값) |
-| 환경 변수 | 현재는 없음. `VITE_*` 변수를 추가하면 zod 스키마로 `shared/config/env.ts`를 만들고 그곳에서만 읽음 |
+| 환경 변수 | `shared/config/env.ts`(zod 검증)에서만 읽음. 값은 `apps/web/.env.local` |
+| 인증 | `@supabase/supabase-js`(`shared/api/supabase.ts`). 로그인·가입·재설정만. 데이터 조회에 쓰지 않음 |
 
 `debounce`, 직접 짠 fetch-loading-error `useState` 3종 세트, 커스텀 토스트
 컴포넌트, 손으로 이어 붙인 className, 직접 만든 접근성 모달/드롭다운을 쓰려는

@@ -13,41 +13,53 @@ Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contrac
 바뀝니다.
 
 ```
-src/index.ts         Hono 앱 + RPC/OpenAPI 핸들러 (Workers용 default export)
-src/orpc.ts          `os`: 계약에 묶인 빌더 + 요청 Context (db)
+src/app.ts           Hono 앱 + RPC/OpenAPI 핸들러. DB 연결과 토큰 검증은 주입받음
+src/index.ts         운영용 조립(Supabase 연결, JWT 검증). Workers용 default export
+src/auth.ts          Supabase access token을 프로젝트 JWKS로 검증 → 사용자 id
+src/orpc.ts          `os`/`authed`: 계약에 묶인 빌더 + 요청 Context (db, userId)
 src/router.ts        루트 라우터, 계약 네임스페이스당 키 하나
 src/routers/<ns>.ts  계약 네임스페이스당 파일 하나
-src/db/schema.ts     Drizzle 테이블, DB의 단일 출처
-migrations/          생성된 SQL (drizzle-kit), wrangler가 적용
-seed.sql             로컬 데모 데이터 (INSERT OR IGNORE), 직접 바꿔 쓰세요
-test/<ns>.test.ts    새 D1에 대해 workerd 안에서 실행되는 Vitest
+src/db/schema.ts     Drizzle 테이블(Postgres), DB의 단일 출처
+migrations/          생성된 SQL (drizzle-kit) + 직접 쓴 SQL(가입 트리거)
+scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입
+test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
 
-로그인이 아직 없어서 앱을 쓰는 사람은 한 명(`src/me.ts`의 `ME_NAME`)입니다. 모임
-글 작성자, 이용 기록, 채팅의 "me"가 모두 이 사람입니다. 인증을 붙이면 `Context`로
-옮기세요. 테스트는 `test/client.ts`의 `client`(타입이 있는 oRPC 클라이언트)와
-`db`(데이터를 직접 넣을 때)를 씁니다.
+**DB:** Supabase Postgres. 요청마다 트랜잭션 풀러(`DATABASE_URL`, 6543)로
+연결하고 응답 뒤에 닫습니다(Workers는 요청 사이에 소켓을 못 나눠 씀). 모든 테이블에
+RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
+수 없습니다. 데이터는 항상 이 API를 거칩니다.
 
-바인딩(KV, R2, 큐, 시크릿)이나 요청 컨텍스트(예: 인증 도입 후 현재 사용자)가
-더 필요해지면 `wrangler.jsonc` / `src/orpc.ts`의 `Context`에 추가하고 여기에
-적어두세요.
+**인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
+보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면
+`migrations/0001_auth_profile_trigger.sql`의 트리거가 `profiles`(닉네임)를 만듭니다.
+작성자·모임장·기록 주인은 모두 `profiles.id`(= auth 사용자 id)로 이어집니다.
+
+테스트는 `test/client.ts`의 `clientAs(userId)`(그 사람으로 로그인한 타입 있는
+클라이언트), `createUser(nickname)`(가입과 같은 경로로 사용자 생성), `db`(데이터를
+직접 넣을 때)를 씁니다. 테스트에서는 Bearer 값이 그대로 사용자 id입니다.
+
+시크릿은 로컬 `.dev.vars`, 배포는 `wrangler secret put <이름>`입니다. 이름을 더하면
+`bun run cf-typegen`으로 `Env` 타입을 다시 만들고 여기에 적어두세요.
 
 ## 규칙
 
 - **계약 우선.** Hono에 라우트를 직접 추가하지 마세요. `packages/contract`에
-  프로시저를 추가한 뒤 `os.<namespace>.<name>.handler(...)`로 구현합니다.
-  핸들러의 입출력 타입은 계약에서 옵니다.
+  프로시저를 추가한 뒤 `authed.<namespace>.<name>.handler(...)`로 구현합니다
+  (로그인 없이 열어야 하는 것만 `os`). 핸들러의 입출력 타입은 계약에서 옵니다.
+- **내 것만.** 사람에 딸린 데이터는 항상 `context.userId`로 거릅니다. 남의 것에
+  접근하면 존재를 드러내지 않게 `NOT_FOUND`로 답합니다.
 - **에러:** 예상되는 실패는 계약에 선언하고(`.errors({ NOT_FOUND: ... })`)
   `errors.NOT_FOUND()`로 던집니다. 그냥 `throw new Error()`는 500이 되고
   로그에 남습니다.
 - **DB 변경:** `src/db/schema.ts` 수정 → `bun run db:generate` →
-  `migrations/`의 SQL 검토 → `bun run db:migrate`. 이미 적용된 마이그레이션은
-  절대 수정하지 말고 새로 생성하세요.
+  `migrations/`의 SQL 검토 → `bun run db:migrate`(Supabase에 바로 적용). 이미 적용된
+  마이그레이션은 절대 수정하지 말고 새로 생성하세요. 함수·트리거처럼 스키마로
+  표현할 수 없는 것은 `bunx drizzle-kit generate --custom --name <이름>`.
+  새 테이블은 `.enableRLS()`를 붙입니다.
 - **바인딩:** `wrangler.jsonc`를 바꾼 뒤에는 `bun run cf-typegen`으로
   `worker-configuration.d.ts`(전역 `Env` 타입)를 다시 생성합니다. 이 파일은
   직접 수정하지 마세요.
-- **테스트:** 새 프로시저마다 `test/`에 테스트를 추가하고, 샘플 테스트처럼
-  타입이 있는 oRPC 클라이언트로 호출합니다. 실행마다 모든 마이그레이션이
-  적용된 새 D1을 받습니다.
-- 로컬 D1 상태는 `.wrangler/`(gitignore 대상)에 있습니다. 초기화하려면 삭제한
-  뒤 루트에서 `bun run db:migrate && bun run db:seed`를 실행하세요.
+- **테스트:** 새 프로시저마다 `test/`에 테스트를 추가하고 `clientAs(...)`로
+  호출합니다. 테스트 파일마다 모든 마이그레이션이 적용된 새 PGlite를 받습니다.
+  다른 사람으로는 안 되는 경우(권한)도 함께 테스트합니다.

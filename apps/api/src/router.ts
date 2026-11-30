@@ -3,10 +3,12 @@ import { chatRouter } from "./routers/chat";
 import { facilityRouter } from "./routers/facility";
 import { partyRouter } from "./routers/party";
 import { postRouter } from "./routers/post";
+import { profileRouter } from "./routers/profile";
 import { recordRouter } from "./routers/record";
 
 export const router = os.router({
 	health: os.health.handler(() => ({ status: "ok" as const })),
+	profile: profileRouter,
 	party: partyRouter,
 	facility: facilityRouter,
 	post: postRouter,

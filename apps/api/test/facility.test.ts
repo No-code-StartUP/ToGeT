@@ -1,8 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
-import { client, db } from "./client";
+import { clientAs, createUser, db } from "./client";
+
+let meId: string;
 
 beforeAll(async () => {
+	meId = await createUser("나");
 	await db.insert(schema.facilities).values([
 		{
 			id: "far",
@@ -33,7 +36,7 @@ beforeAll(async () => {
 
 describe("facility API", () => {
 	it("lists facilities of a category nearest first", async () => {
-		const list = await client.facility.list({ category: "sports" });
+		const list = await clientAs(meId).facility.list({ category: "sports" });
 		expect(list.map((f) => f.id)).toEqual(["near", "far"]);
 		expect(list[0]).toEqual({
 			id: "near",

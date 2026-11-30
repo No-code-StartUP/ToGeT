@@ -1,11 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { schema } from "../db";
-import { os } from "../orpc";
+import { authed } from "../orpc";
 
 const { facilities, reviews, visits } = schema;
 
 export const recordRouter = {
-	overview: os.record.overview.handler(async ({ context }) => {
+	overview: authed.record.overview.handler(async ({ context }) => {
 		const [visitRows, reviewRows] = await Promise.all([
 			context.db
 				.select({
@@ -18,8 +18,12 @@ export const recordRouter = {
 				})
 				.from(visits)
 				.innerJoin(facilities, eq(visits.facilityId, facilities.id))
+				.where(eq(visits.userId, context.userId))
 				.orderBy(asc(visits.visitedOn)),
-			context.db.select({ facilityId: reviews.facilityId }).from(reviews),
+			context.db
+				.select({ facilityId: reviews.facilityId })
+				.from(reviews)
+				.where(eq(reviews.userId, context.userId)),
 		]);
 
 		const reviewed = new Set(reviewRows.map((r) => r.facilityId));
@@ -36,13 +40,21 @@ export const recordRouter = {
 		};
 	}),
 
-	createReview: os.record.createReview.handler(async ({ context, input, errors }) => {
+	createReview: authed.record.createReview.handler(async ({ context, input, errors }) => {
 		const facility = await context.db.query.facilities.findFirst({
 			where: eq(facilities.id, input.facilityId),
 		});
 		if (!facility) throw errors.NOT_FOUND();
 
-		const [review] = await context.db.insert(reviews).values(input).returning();
+		const [review] = await context.db
+			.insert(reviews)
+			.values({ ...input, userId: context.userId })
+			.returning({
+				id: reviews.id,
+				facilityId: reviews.facilityId,
+				body: reviews.body,
+				createdAt: reviews.createdAt,
+			});
 		if (!review) throw new Error("Insert returned no row");
 		return review;
 	}),

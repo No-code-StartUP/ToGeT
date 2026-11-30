@@ -42,3 +42,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # wrangler local state
 .wrangler
+
+# Office 잠금 파일 (엑셀을 열어 둔 동안 생김)
+~$*

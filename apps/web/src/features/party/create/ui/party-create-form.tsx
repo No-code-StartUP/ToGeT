@@ -6,7 +6,17 @@ import { toast } from "sonner";
 import { FacilityOption, useFacilitiesQuery } from "@/entities/facility";
 import { type PartyCategory, partyCategoryLabels } from "@/entities/party";
 import { cn } from "@/shared/lib";
-import { Chip, Skeleton, SortLabel, sparkleIcon, Textarea } from "@/shared/ui";
+import {
+	Button,
+	Chip,
+	ErrorText,
+	Field,
+	fieldInputClass,
+	Skeleton,
+	SortLabel,
+	sparkleIcon,
+	Textarea,
+} from "@/shared/ui";
 import { defaultSchedule } from "../model/schedule";
 import { useCreateParty } from "../model/use-create-party";
 import { ScheduleField } from "./schedule-field";
@@ -74,7 +84,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						id={`${ids}-title`}
 						placeholder="같이 배드민턴 하실 고양시 분 모음~"
 						aria-invalid={!!errors.title}
-						className={fieldClass}
+						className={fieldInputClass}
 						{...register("title")}
 					/>
 				</Field>
@@ -183,7 +193,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						error={errors.capacity?.message}
 						className="min-w-0 flex-1"
 					>
-						<div className={cn(fieldClass, "flex h-12 items-center border border-border")}>
+						<div className={cn(fieldInputClass, "flex h-12 items-center border border-border")}>
 							<input
 								id={`${ids}-capacity`}
 								type="number"
@@ -222,55 +232,13 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 			</div>
 
 			<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
-				<button
-					type="submit"
-					disabled={isPending}
-					className="h-[51px] w-full rounded-xl bg-brand text-base leading-[23px] font-bold text-brand-foreground transition-opacity disabled:opacity-60"
-				>
+				<Button type="submit" variant="brand" size="cta" disabled={isPending}>
 					{isPending ? "올리는 중…" : "글 등록하기"}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);
 }
 
-const fieldClass =
-	"w-full rounded-[10px] bg-card px-[13px] py-[13px] text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:ring-2 aria-invalid:ring-destructive/40";
-
 const secondaryButtonClass =
 	"flex h-[41px] flex-1 items-center justify-center gap-0.5 rounded-lg bg-card text-[13px] leading-[19px] font-medium transition-colors hover:bg-card/70";
-
-function Field({
-	label,
-	htmlFor,
-	hint,
-	error,
-	className,
-	children,
-}: {
-	label: string;
-	htmlFor?: string;
-	hint?: string;
-	error?: string;
-	className?: string;
-	children: ReactNode;
-}) {
-	const Label = htmlFor ? "label" : "span";
-	return (
-		<div className={cn("flex flex-col gap-2", className)}>
-			<Label htmlFor={htmlFor} className="text-sm leading-5 font-bold">
-				{label}
-			</Label>
-			{children}
-			{error ? (
-				<ErrorText>{error}</ErrorText>
-			) : (
-				hint && <p className="text-xs leading-[17px] text-muted-foreground">{hint}</p>
-			)}
-		</div>
-	);
-}
-
-function ErrorText({ children }: { children: ReactNode }) {
-	return <p className="text-xs leading-[17px] text-destructive">{children}</p>;
-}

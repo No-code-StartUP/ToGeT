@@ -12,5 +12,5 @@
   쿼리 키는 `orpc`에서 가져오고 직접 쓰지 않습니다.
 - `ui/`: **단건**을 표시하는 프레젠테이션 컴포넌트(카드, 목록의 행). mutation은 넣지 않습니다.
 
-mock 레이어는 없습니다. API가 시드 데이터(`apps/api/seed.sql`)로 로컬에서
-실행됩니다.
+mock 레이어는 없습니다. 개발 중에도 API가 Supabase의 시드 데이터
+(`apps/api/scripts/seed.ts`)를 그대로 읽습니다.

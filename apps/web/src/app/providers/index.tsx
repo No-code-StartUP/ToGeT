@@ -21,3 +21,5 @@ export function AppProviders({ children }: { children: ReactNode }) {
 		</QueryClientProvider>
 	);
 }
+
+export { SessionGate } from "./session-gate";

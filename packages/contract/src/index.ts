@@ -4,6 +4,7 @@ import { chatContract } from "./chat";
 import { facilityContract } from "./facility";
 import { partyContract } from "./party";
 import { postContract } from "./post";
+import { profileContract } from "./profile";
 import { recordContract } from "./record";
 
 /**
@@ -15,6 +16,7 @@ export const contract = {
 	health: oc
 		.route({ method: "GET", path: "/health", summary: "Health check", tags: ["system"] })
 		.output(z.object({ status: z.literal("ok") })),
+	profile: profileContract,
 	party: partyContract,
 	facility: facilityContract,
 	post: postContract,
@@ -23,6 +25,13 @@ export const contract = {
 };
 
 export type Contract = typeof contract;
+export {
+	newPasswordInputSchema,
+	nicknameSchema,
+	passwordResetInputSchema,
+	signInInputSchema,
+	signUpInputSchema,
+} from "./auth";
 export {
 	type ChatMessage,
 	type ChatRoom,
@@ -40,6 +49,7 @@ export {
 	partySchema,
 } from "./party";
 export { type Post, type PostCategory, postCategorySchema, postSchema } from "./post";
+export { type Profile, profileSchema } from "./profile";
 export {
 	type RecordOverview,
 	type Review,

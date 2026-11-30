@@ -1,11 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { schema } from "../db";
-import { os } from "../orpc";
+import { authed } from "../orpc";
 
 const { facilities } = schema;
 
 export const facilityRouter = {
-	list: os.facility.list.handler(({ context, input }) =>
+	list: authed.facility.list.handler(({ context, input }) =>
 		context.db
 			.select({
 				id: facilities.id,

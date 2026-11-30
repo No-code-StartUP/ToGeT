@@ -1,18 +1,57 @@
-import { env } from "cloudflare:workers";
+import path from "node:path";
 import type { Contract } from "@app/contract";
+import { PGlite } from "@electric-sql/pglite";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { createDb } from "../src/db";
-import app from "../src/index";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createApp } from "../src/app";
+import { type Db, schema } from "../src/db";
 
-// The same typed client apps/web uses, wired straight into the Worker.
-export const client: ContractRouterClient<Contract> = createORPCClient(
-	new RPCLink({
-		url: "http://test.local/api/rpc",
-		fetch: async (request) => app.fetch(request, env),
-	}),
-);
+// 테스트 파일마다 메모리 Postgres(PGlite)를 하나씩 받고, 운영과 같은
+// 마이그레이션을 적용합니다. Supabase가 가진 auth.users는 가입 트리거가
+// 쓰는 칸만 흉내 냅니다.
+const pg = new PGlite();
+await pg.exec(`
+	CREATE SCHEMA auth;
+	CREATE TABLE auth.users (
+		id uuid PRIMARY KEY,
+		raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb
+	);
+`);
 
 /** 테스트 데이터를 직접 넣을 때 쓰는 DB. */
-export const db = createDb(env.DB);
+export const db: Db = drizzle(pg, { schema });
+await migrate(db as Parameters<typeof migrate>[0], {
+	migrationsFolder: path.join(import.meta.dirname, "../migrations"),
+});
+
+/** 토큰 검증 대신 Bearer 값을 그대로 사용자 id로 씁니다. */
+export const app = createApp({
+	connect: () => ({ db }),
+	verifyToken: async (token) => token,
+});
+
+export const testEnv = {} as Env;
+
+/** apps/web과 같은 타입이 있는 클라이언트. `userId`를 주면 그 사람으로 로그인한 상태입니다. */
+export function clientAs(userId: string | null): ContractRouterClient<Contract> {
+	return createORPCClient(
+		new RPCLink({
+			url: "http://test.local/api/rpc",
+			headers: userId ? { Authorization: `Bearer ${userId}` } : {},
+			fetch: async (request) => app.fetch(request, testEnv),
+		}),
+	);
+}
+
+/** Supabase 가입과 같은 경로로 사용자를 만듭니다(트리거가 프로필을 만듦). */
+export async function createUser(nickname: string): Promise<string> {
+	const id = crypto.randomUUID();
+	await db.execute(
+		sql`INSERT INTO auth.users (id, raw_user_meta_data) VALUES (${id}, ${JSON.stringify({ nickname })}::jsonb)`,
+	);
+	return id;
+}

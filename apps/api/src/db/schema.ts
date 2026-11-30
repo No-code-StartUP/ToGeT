@@ -1,18 +1,36 @@
-// Drizzle table definitions. Add tables here, then run `bun run db:generate`.
+// Drizzle table definitions (Supabase Postgres). Add tables here, then run `bun run db:generate`.
 import type { PartyCategory, PostCategory } from "@app/contract";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { customType, date, integer, jsonb, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { authUsers } from "drizzle-orm/supabase";
+
+/** 시각은 timestamptz로 저장하고, 계약대로 ISO 문자열로 꺼냅니다. */
+const timestamp = customType<{ data: string; driverData: string | Date }>({
+	dataType: () => "timestamp with time zone",
+	fromDriver: (value) => new Date(value).toISOString(),
+	toDriver: (value) => value,
+});
 
 const id = () =>
 	text("id")
 		.primaryKey()
 		.$defaultFn(() => crypto.randomUUID());
-const createdAt = () =>
-	text("created_at")
-		.notNull()
-		.$defaultFn(() => new Date().toISOString());
+const createdAt = () => timestamp("created_at").notNull().default(sql`now()`);
+
+/**
+ * 가입한 사람. Supabase Auth 사용자(auth.users)와 id가 같고, 가입할 때
+ * 트리거(migrations의 handle_new_user)가 닉네임과 함께 만듭니다.
+ */
+export const profiles = pgTable("profiles", {
+	id: uuid("id")
+		.primaryKey()
+		.references(() => authUsers.id, { onDelete: "cascade" }),
+	nickname: text("nickname").notNull(),
+	createdAt: createdAt(),
+}).enableRLS();
 
 /** 공공시설. `rank`가 작을수록 내 장소에서 가깝습니다. */
-export const facilities = sqliteTable("facilities", {
+export const facilities = pgTable("facilities", {
 	id: id(),
 	name: text("name").notNull(),
 	category: text("category").$type<PartyCategory>().notNull(),
@@ -20,75 +38,91 @@ export const facilities = sqliteTable("facilities", {
 	access: text("access").notNull(),
 	feature: text("feature"),
 	rank: integer("rank").notNull().default(0),
-});
+}).enableRLS();
 
-export const parties = sqliteTable("parties", {
+export const parties = pgTable("parties", {
 	id: id(),
 	title: text("title").notNull(),
 	category: text("category").$type<PartyCategory>().notNull(),
-	hostName: text("host_name").notNull(),
+	hostId: uuid("host_id")
+		.notNull()
+		.references(() => profiles.id, { onDelete: "cascade" }),
 	facilityId: text("facility_id").references(() => facilities.id),
 	place: text("place").notNull(),
 	description: text("description").notNull().default(""),
-	startsAt: text("starts_at").notNull(),
-	endsAt: text("ends_at").notNull(),
+	startsAt: timestamp("starts_at").notNull(),
+	endsAt: timestamp("ends_at").notNull(),
 	memberCount: integer("member_count").notNull().default(1),
 	capacity: integer("capacity").notNull(),
-	tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
+	tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
 	createdAt: createdAt(),
-});
+}).enableRLS();
 
-export const posts = sqliteTable("posts", {
+export const posts = pgTable("posts", {
 	id: id(),
 	category: text("category").$type<PostCategory>().notNull(),
 	title: text("title").notNull(),
 	body: text("body").notNull(),
-	authorName: text("author_name").notNull(),
+	authorId: uuid("author_id")
+		.notNull()
+		.references(() => profiles.id, { onDelete: "cascade" }),
 	likeCount: integer("like_count").notNull().default(0),
 	commentCount: integer("comment_count").notNull().default(0),
 	createdAt: createdAt(),
-});
+}).enableRLS();
 
-/** 내가 다녀온 시설. 로그인이 생기기 전까지는 한 사람(나)의 기록입니다. */
-export const visits = sqliteTable("visits", {
+/** 내가 다녀온 시설. */
+export const visits = pgTable("visits", {
 	id: id(),
+	userId: uuid("user_id")
+		.notNull()
+		.references(() => profiles.id, { onDelete: "cascade" }),
 	facilityId: text("facility_id")
 		.notNull()
 		.references(() => facilities.id),
-	visitedOn: text("visited_on").notNull(),
+	visitedOn: date("visited_on", { mode: "string" }).notNull(),
 	note: text("note").notNull(),
 	companionCount: integer("companion_count").notNull().default(0),
-});
+}).enableRLS();
 
-export const reviews = sqliteTable("reviews", {
+export const reviews = pgTable("reviews", {
 	id: id(),
+	userId: uuid("user_id")
+		.notNull()
+		.references(() => profiles.id, { onDelete: "cascade" }),
 	facilityId: text("facility_id")
 		.notNull()
 		.references(() => facilities.id),
 	body: text("body").notNull(),
 	createdAt: createdAt(),
-});
+}).enableRLS();
 
-export const chatRooms = sqliteTable("chat_rooms", {
-	id: id(),
-	partyId: text("party_id")
-		.notNull()
-		.unique()
-		.references(() => parties.id),
-	partnerName: text("partner_name").notNull(),
-	partnerIntro: text("partner_intro").notNull(),
-	appointmentAt: text("appointment_at"),
-	appointmentSpot: text("appointment_spot"),
-});
+/** 모임 하나를 두고 참여하려는 사람(guest)과 모임장이 나누는 1:1 대화방. */
+export const chatRooms = pgTable(
+	"chat_rooms",
+	{
+		id: id(),
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		guestId: uuid("guest_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		appointmentAt: timestamp("appointment_at"),
+		appointmentSpot: text("appointment_spot"),
+		createdAt: createdAt(),
+	},
+	(t) => [unique().on(t.partyId, t.guestId)],
+).enableRLS();
 
-export const chatMessages = sqliteTable("chat_messages", {
+export const chatMessages = pgTable("chat_messages", {
 	id: id(),
 	roomId: text("room_id")
 		.notNull()
-		.references(() => chatRooms.id),
-	sender: text("sender").$type<"me" | "partner">().notNull(),
-	body: text("body").notNull(),
-	sentAt: text("sent_at")
+		.references(() => chatRooms.id, { onDelete: "cascade" }),
+	senderId: uuid("sender_id")
 		.notNull()
-		.$defaultFn(() => new Date().toISOString()),
-});
+		.references(() => profiles.id, { onDelete: "cascade" }),
+	body: text("body").notNull(),
+	sentAt: timestamp("sent_at").notNull().default(sql`now()`),
+}).enableRLS();
