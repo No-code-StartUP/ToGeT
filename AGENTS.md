@@ -90,6 +90,13 @@ DB는 로컬이 아니라 **Supabase 프로젝트 하나**입니다. `db:migrate
 훅이 실패하면 보고된 문제를 고치고 다시 커밋하세요. `--no-verify`로 우회하지
 마세요.
 
+## 설치 방식
+
+`bunfig.toml`의 `linker = "hoisted"`를 지우거나 `isolated`로 바꾸지 마세요. isolated
+방식에서는 Vite 8이 React·React Query를 두 벌 묶어서 화면이 "Invalid hook call",
+"No QueryClient set"으로 깨집니다. 설치 방식을 바꾼 뒤에는 모든 `node_modules`와
+`apps/web/node_modules/.vite`를 지우고 `bun install`부터 다시 하세요.
+
 ## 알아둘 lint 규칙
 
 - `apps/*/src/**`와 `packages/*/src/**`는 **named export만** 쓰고
