@@ -9,6 +9,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	unique,
 	uuid,
@@ -98,6 +99,21 @@ export const parties = pgTable("parties", {
 	tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
 	createdAt: createdAt(),
 }).enableRLS();
+
+/** 모임 참여자(모임장 제외). 모임의 member_count는 모임장 1 + 이 행 수입니다. */
+export const partyMembers = pgTable(
+	"party_members",
+	{
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		joinedAt: timestamp("joined_at").notNull().default(sql`now()`),
+	},
+	(t) => [primaryKey({ columns: [t.partyId, t.userId] })],
+).enableRLS();
 
 export const posts = pgTable("posts", {
 	id: id(),

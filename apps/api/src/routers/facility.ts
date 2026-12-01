@@ -80,6 +80,13 @@ function toFacility({ sido, sigungu, dong, isPaid, fee, feeUnitHours, ...row }: 
 	};
 }
 
+/** 시설 하나(내 장소에서의 거리 포함). 없으면 null. */
+export async function findFacility(db: Db, userId: string, id: string) {
+	const place = await myPlace(db, userId);
+	const [row] = await selectFacilities(db, place).query.where(eq(f.id, id));
+	return row ? toFacility(row) : null;
+}
+
 export const facilityRouter = {
 	list: authed.facility.list.handler(async ({ context, input }) => {
 		const place = await myPlace(context.db, context.userId);
@@ -155,9 +162,8 @@ export const facilityRouter = {
 	}),
 
 	get: authed.facility.get.handler(async ({ context, input, errors }) => {
-		const place = await myPlace(context.db, context.userId);
-		const [row] = await selectFacilities(context.db, place).query.where(eq(f.id, input.id));
-		if (!row) throw errors.NOT_FOUND();
-		return toFacility(row);
+		const facility = await findFacility(context.db, context.userId, input.id);
+		if (!facility) throw errors.NOT_FOUND();
+		return facility;
 	}),
 };

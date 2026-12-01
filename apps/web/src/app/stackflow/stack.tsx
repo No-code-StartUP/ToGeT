@@ -6,6 +6,7 @@ import { ChatPage } from "@/pages/chat";
 import { CommunityPage } from "@/pages/community";
 import { HomePage } from "@/pages/home";
 import { PartyCreatePage } from "@/pages/party-create";
+import { PartyDetailPage } from "@/pages/party-detail";
 import { RecordsPage } from "@/pages/records";
 import { config } from "./config";
 
@@ -16,6 +17,7 @@ export const { Stack } = stackflow({
 		CommunityPage,
 		RecordsPage,
 		PartyCreatePage,
+		PartyDetailPage,
 		ChatPage,
 	},
 	plugins: [

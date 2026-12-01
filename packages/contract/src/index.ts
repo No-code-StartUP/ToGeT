@@ -46,6 +46,7 @@ export {
 	type Party,
 	type PartyCategory,
 	type PartyCreateInput,
+	type PartyDetail,
 	partyCategorySchema,
 	partyCreateInputSchema,
 	partySchema,

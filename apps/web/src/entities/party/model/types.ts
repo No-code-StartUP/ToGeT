@@ -1,1 +1,1 @@
-export type { Party, PartyCategory } from "@app/contract";
+export type { Party, PartyCategory, PartyDetail } from "@app/contract";

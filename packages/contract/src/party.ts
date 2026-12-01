@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { facilitySchema } from "./facility";
 import { partyCategorySchema } from "./party-category";
 
 export {
@@ -61,6 +62,21 @@ export const partyCreateInputSchema = partySchema
 
 export type PartyCreateInput = z.infer<typeof partyCreateInputSchema>;
 
+/** 모임 상세: 참여자, 장소(공공시설) 정보, 나와의 관계. */
+export const partyDetailSchema = z.object({
+	party: partySchema,
+	facility: facilitySchema.nullable(),
+	/** 모임장이 맨 앞. */
+	members: z.array(z.object({ id: z.string(), nickname: z.string(), isHost: z.boolean() })),
+	/** host: 내가 연 모임, member: 참여 중, none: 아직 참여 안 함 */
+	myRole: z.enum(["host", "member", "none"]),
+	isFull: z.boolean(),
+});
+
+export type PartyDetail = z.infer<typeof partyDetailSchema>;
+
+const partyIdInput = z.object({ id: z.string() });
+
 export const partyContract = {
 	list: oc
 		.route({ method: "GET", path: "/parties", summary: "List parties", tags: ["parties"] })
@@ -71,4 +87,38 @@ export const partyContract = {
 		.errors({ NOT_FOUND: { message: "Facility not found" } })
 		.input(partyCreateInputSchema)
 		.output(partySchema),
+	get: oc
+		.route({ method: "GET", path: "/parties/{id}", summary: "Party detail", tags: ["parties"] })
+		.errors({ NOT_FOUND: { message: "Party not found" } })
+		.input(partyIdInput)
+		.output(partyDetailSchema),
+	/** 참여하기. 이미 참여 중이면 그대로 성공합니다. */
+	join: oc
+		.route({
+			method: "POST",
+			path: "/parties/{id}/members",
+			summary: "Join a party",
+			tags: ["parties"],
+		})
+		.errors({
+			NOT_FOUND: { message: "Party not found" },
+			FULL: { status: 409, message: "The party is full" },
+			OWN_PARTY: { status: 409, message: "This is your own party" },
+		})
+		.input(partyIdInput)
+		.output(partyDetailSchema),
+	/** 참여 취소. 참여 중이 아니면 그대로 성공합니다. */
+	leave: oc
+		.route({
+			method: "DELETE",
+			path: "/parties/{id}/members",
+			summary: "Leave a party",
+			tags: ["parties"],
+		})
+		.errors({
+			NOT_FOUND: { message: "Party not found" },
+			OWN_PARTY: { status: 409, message: "The host cannot leave" },
+		})
+		.input(partyIdInput)
+		.output(partyDetailSchema),
 };

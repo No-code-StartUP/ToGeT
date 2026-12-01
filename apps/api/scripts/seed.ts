@@ -4,7 +4,7 @@
 
 import type { PartyCategory } from "@app/contract";
 import { createClient } from "@supabase/supabase-js";
-import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { PgColumn, PgInsertValue, PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -322,6 +322,29 @@ async function upsert<T extends SeedTable>(table: T, rows: PgInsertValue<T>[]) {
 }
 
 await upsert(schema.parties, parties);
+
+// 참여자. 모임의 memberCount(모임장 포함)와 맞도록 넣습니다. 데모 계정은 배드민턴 모임 참여 중.
+const members: Record<string, string[]> = {
+	"seed-badminton": [meId],
+	"seed-toeic": [host("공부하는이웃")],
+	"seed-book": [host("동네산책"), host("공부하는이웃")],
+	"seed-futsal": ["주말랠리", "토익D-30", "동네기타", "책읽는밤", "동네산책"].map(host),
+};
+await db.delete(schema.partyMembers).where(
+	inArray(
+		schema.partyMembers.partyId,
+		parties.map((p) => p.id as string),
+	),
+);
+for (const [partyId, userIds] of Object.entries(members)) {
+	await db.insert(schema.partyMembers).values(userIds.map((userId) => ({ partyId, userId })));
+}
+for (const party of parties) {
+	await db
+		.update(schema.parties)
+		.set({ memberCount: 1 + (members[party.id as string]?.length ?? 0) })
+		.where(eq(schema.parties.id, party.id as string));
+}
 await upsert(schema.posts, posts);
 await upsert(schema.visits, visits);
 await upsert(schema.reviews, reviews);
