@@ -56,6 +56,12 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 넣습니다. Gemini가 실패하거나 형식이 틀리면 `AI_UNAVAILABLE`(503)이고, 웹은 거리순 추천을
 그대로 씁니다. AI 클라이언트는 `AppDeps.ai`로 주입하고 테스트는 `fakeAi`를 씁니다.
 
+**채팅:** 대화방은 모임 하나 × 참여하려는 사람 하나(`chat_rooms`)이고, 방에 속한 두 사람
+(그 사람과 모임장)만 볼 수 있습니다(`loadRoom`). 실시간은 Supabase Realtime의
+`postgres_changes`로, 웹이 "새 메시지 있음" 신호만 받고 내용은 API로 다시 읽습니다.
+그래서 `chat_messages`에만 authenticated 읽기 권한과 "방 참여자만" RLS 정책을 둡니다
+(migrations 0010, 0011). 다른 테이블은 권한·정책이 없어 브라우저 키로 읽을 수 없습니다.
+
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면
 `migrations/0001_auth_profile_trigger.sql`의 트리거가 `profiles`(닉네임)를 만듭니다.

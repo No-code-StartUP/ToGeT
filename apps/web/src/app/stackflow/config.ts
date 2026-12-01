@@ -12,7 +12,8 @@ declare module "@stackflow/config" {
 		RecordsPage: Record<string, never>;
 		PartyCreatePage: Record<string, never>;
 		PartyDetailPage: { partyId: string };
-		ChatPage: { partyId: string };
+		ChatListPage: Record<string, never>;
+		ChatPage: { roomId: string };
 	}
 }
 
@@ -23,7 +24,8 @@ export const config = defineConfig({
 		{ name: "RecordsPage", route: "/records" },
 		{ name: "PartyCreatePage", route: "/parties/new" },
 		{ name: "PartyDetailPage", route: "/parties/:partyId" },
-		{ name: "ChatPage", route: "/parties/:partyId/chat" },
+		{ name: "ChatListPage", route: "/chats" },
+		{ name: "ChatPage", route: "/chats/:roomId" },
 	],
 	initialActivity: () => "HomePage",
 	transitionDuration: 350,

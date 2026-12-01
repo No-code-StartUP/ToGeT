@@ -9,8 +9,9 @@ Feature-Sliced Design으로 구성한 Vite + React 19 SPA입니다. 레이어와
 - **로그인**은 Supabase Auth(이메일)입니다. `app/providers/session-gate.tsx`가
   로그인 전에는 `pages/auth`를, 로그인 후에는 Stackflow를 보여줍니다. 세션 상태와
   내 id는 `entities/session`(`useSessionStore`, `useMyId`, `useMeQuery`)에서 읽습니다.
-  `supabase` 클라이언트는 인증에만 쓰고, 앱 데이터는 항상 `orpc`로 API를 거칩니다
-  (`shared/api/client.ts`가 토큰을 붙임).
+  `supabase` 클라이언트는 인증과 채팅 실시간 신호(`entities/chat`의 `useChatRealtime`)에만
+  쓰고, 앱 데이터는 항상 `orpc`로 API를 거칩니다(`shared/api/client.ts`가 토큰을 붙임).
+  Realtime으로 받은 내용을 화면에 직접 쓰지 말고 쿼리를 다시 불러오세요.
 - **화면**은 Stackflow 액티비티입니다. `pages` 슬라이스로 만들고
   `src/app/stackflow/`에 등록합니다(`src/app/README.md` 참고).
 - **데이터**는 `src/shared/api`의 `orpc`로 API에서 가져옵니다:

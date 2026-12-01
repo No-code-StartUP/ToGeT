@@ -20,6 +20,9 @@ await pg.exec(`
 		id uuid PRIMARY KEY,
 		raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb
 	);
+	-- RLS 정책이 쓰는 것들. 테스트는 API(모든 권한)로만 읽어서 값은 쓰이지 않습니다.
+	CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT NULL::uuid $$;
+	CREATE ROLE authenticated;
 `);
 
 /** 테스트 데이터를 직접 넣을 때 쓰는 DB. */

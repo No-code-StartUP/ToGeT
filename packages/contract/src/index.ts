@@ -35,8 +35,11 @@ export {
 	signUpInputSchema,
 } from "./auth";
 export {
+	appointmentInputSchema,
+	appointmentSchema,
 	type ChatMessage,
 	type ChatRoom,
+	type ChatRoomSummary,
 	chatMessageSchema,
 	chatRoomSchema,
 	chatSendInputSchema,

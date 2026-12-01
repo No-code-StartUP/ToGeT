@@ -1,7 +1,7 @@
 import type { RegisteredActivityName } from "@stackflow/config";
 import { AppScreen } from "@stackflow/plugin-basic-ui";
 import { useFlow } from "@stackflow/react";
-import { Calendar, House, MessageSquareText } from "lucide-react";
+import { Calendar, House, MessageCircle, MessageSquareText } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib";
 import { circlePlusIcon } from "@/shared/ui";
@@ -9,6 +9,7 @@ import { circlePlusIcon } from "@/shared/ui";
 const tabs = [
 	{ activity: "HomePage", label: "홈", icon: House },
 	{ activity: "CommunityPage", label: "커뮤니티", icon: MessageSquareText },
+	{ activity: "ChatListPage", label: "채팅", icon: MessageCircle },
 	{ activity: "RecordsPage", label: "기록", icon: Calendar },
 ] as const satisfies { activity: RegisteredActivityName; label: string; icon: unknown }[];
 

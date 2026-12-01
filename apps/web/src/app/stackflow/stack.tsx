@@ -3,6 +3,7 @@ import { historySyncPlugin } from "@stackflow/plugin-history-sync";
 import { basicRendererPlugin } from "@stackflow/plugin-renderer-basic";
 import { stackflow } from "@stackflow/react";
 import { ChatPage } from "@/pages/chat";
+import { ChatListPage } from "@/pages/chat-list";
 import { CommunityPage } from "@/pages/community";
 import { HomePage } from "@/pages/home";
 import { PartyCreatePage } from "@/pages/party-create";
@@ -19,6 +20,7 @@ export const { Stack } = stackflow({
 		PartyCreatePage,
 		PartyDetailPage,
 		ChatPage,
+		ChatListPage,
 	},
 	plugins: [
 		basicRendererPlugin(),

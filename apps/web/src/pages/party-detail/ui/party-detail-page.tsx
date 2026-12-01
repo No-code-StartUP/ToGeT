@@ -3,6 +3,7 @@ import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { ChatRoomRow, useChatRoomsQuery } from "@/entities/chat";
 import { FacilityInfo } from "@/entities/facility";
 import {
 	formatPartySchedule,
@@ -10,12 +11,14 @@ import {
 	partyCategoryLabels,
 	usePartyQuery,
 } from "@/entities/party";
+import { useOpenChat } from "@/features/chat/open";
 import { PartyMembershipBar } from "@/features/party/join";
 import { Badge, Skeleton } from "@/shared/ui";
 
 export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ params }) => {
 	const { pop, push } = useFlow();
 	const { data, isPending, isError } = usePartyQuery(params.partyId);
+	const openChat = useOpenChat((roomId) => push("ChatPage", { roomId }));
 
 	return (
 		<AppScreen backgroundColor="var(--background)">
@@ -42,7 +45,8 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 						<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
 							<PartyMembershipBar
 								detail={data}
-								onChat={() => push("ChatPage", { partyId: data.party.id })}
+								onChat={() => openChat.mutate({ partyId: data.party.id })}
+								hostSlot={<HostChats partyId={data.party.id} />}
 							/>
 						</div>
 					</>
@@ -122,5 +126,33 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 			<h3 className="text-lg leading-[25px] font-bold">{title}</h3>
 			{children}
 		</section>
+	);
+}
+
+/** 내 모임에 말을 건 이웃들과의 대화. */
+function HostChats({ partyId }: { partyId: string }) {
+	const { push } = useFlow();
+	const { data } = useChatRoomsQuery(partyId);
+	if (!data || data.length === 0) {
+		return (
+			<p className="text-center text-sm leading-5 text-muted-foreground">
+				내가 연 모임이에요. 이웃이 말을 걸면 여기에 대화가 보여요.
+			</p>
+		);
+	}
+	return (
+		<div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto">
+			<h3 className="text-sm leading-5 font-bold">대화 중인 이웃 {data.length}명</h3>
+			{data.map((room) => (
+				<button
+					key={room.id}
+					type="button"
+					className="w-full text-left"
+					onClick={() => push("ChatPage", { roomId: room.id })}
+				>
+					<ChatRoomRow room={room} />
+				</button>
+			))}
+		</div>
 	);
 }

@@ -4,12 +4,12 @@ import { toast } from "sonner";
 import { cn } from "@/shared/lib";
 import { useSendMessage } from "../model/use-send-message";
 
-type MessageComposerProps = { partyId: string; roomId: string };
+type MessageComposerProps = { roomId: string };
 
 /** 대화방 맨 아래 입력줄: 첨부(+), 메시지 칸, 보내기. */
-export function MessageComposer({ partyId, roomId }: MessageComposerProps) {
+export function MessageComposer({ roomId }: MessageComposerProps) {
 	const [body, setBody] = useState("");
-	const { mutate } = useSendMessage(partyId);
+	const { mutate } = useSendMessage(roomId);
 	const canSend = body.trim().length > 0;
 
 	const send = () => {
