@@ -61,6 +61,10 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 `postgres_changes`로, 웹이 "새 메시지 있음" 신호만 받고 내용은 API로 다시 읽습니다.
 그래서 `chat_messages`에만 authenticated 읽기 권한과 "방 참여자만" RLS 정책을 둡니다
 (migrations 0010, 0011). 다른 테이블은 권한·정책이 없어 브라우저 키로 읽을 수 없습니다.
+채팅 사진은 API가 받아(`chat.sendImage`, 10MB 이하 사진만) Supabase Storage의 비공개
+`chat-images` 버킷에 `<방 id>/<uuid>.<확장자>`로 올리고, 보여줄 때 하루짜리 서명된 주소를
+만듭니다(`src/storage.ts`, 주입: `AppDeps.storage`, 테스트: `fakeStorage`). 버킷은
+`bun run db:setup-storage`가 만듭니다.
 
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면

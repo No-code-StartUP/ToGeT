@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type Db, schema } from "../db";
 import { authed } from "../orpc";
+import type { ImageStorage } from "../storage";
 import { selectParties } from "./party";
 
 const { chatMessages, chatRooms, parties, profiles } = schema;
@@ -32,8 +33,24 @@ async function loadRoom(db: Db, roomId: string, userId: string) {
 	return { ...row, party, myRole };
 }
 
+type MessageRow = typeof chatMessages.$inferSelect;
+
+/** DB 행 → 계약의 메시지(내 것/상대 것, 사진은 서명된 주소). */
+function toMessage(
+	{ senderId, imagePath, ...message }: MessageRow,
+	userId: string,
+	urls: Map<string, string>,
+) {
+	return {
+		...message,
+		sender: senderId === userId ? ("me" as const) : ("partner" as const),
+		imageUrl: imagePath ? (urls.get(imagePath) ?? null) : null,
+	};
+}
+
 async function roomView(
 	db: Db,
+	storage: ImageStorage,
 	room: NonNullable<Awaited<ReturnType<typeof loadRoom>>>,
 	userId: string,
 ) {
@@ -42,6 +59,9 @@ async function roomView(
 		.from(chatMessages)
 		.where(eq(chatMessages.roomId, room.id))
 		.orderBy(asc(chatMessages.sentAt));
+	const urls = await storage.signedUrls(
+		messages.flatMap((m) => (m.imagePath ? [m.imagePath] : [])),
+	);
 	return {
 		id: room.id,
 		myRole: room.myRole,
@@ -55,12 +75,16 @@ async function roomView(
 			room.appointmentAt && room.appointmentSpot
 				? { at: room.appointmentAt, spot: room.appointmentSpot }
 				: null,
-		messages: messages.map(({ senderId, ...message }) => ({
-			...message,
-			sender: senderId === userId ? ("me" as const) : ("partner" as const),
-		})),
+		messages: messages.map((m) => toMessage(m, userId, urls)),
 	};
 }
+
+const IMAGE_EXTENSIONS: Record<string, string> = {
+	"image/jpeg": "jpg",
+	"image/png": "png",
+	"image/webp": "webp",
+	"image/gif": "gif",
+};
 
 /** "12월 3일 (수) 오후 7:00" — 한국 시간으로. */
 const kstFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -92,7 +116,7 @@ export const chatRouter = {
 	room: authed.chat.room.handler(async ({ context, input, errors }) => {
 		const room = await loadRoom(context.db, input.roomId, context.userId);
 		if (!room) throw errors.NOT_FOUND();
-		return roomView(context.db, room, context.userId);
+		return roomView(context.db, context.storage, room, context.userId);
 	}),
 
 	rooms: authed.chat.rooms.handler(async ({ context, input }) => {
@@ -126,6 +150,7 @@ export const chatRouter = {
 			.selectDistinctOn([chatMessages.roomId], {
 				roomId: chatMessages.roomId,
 				body: chatMessages.body,
+				imagePath: chatMessages.imagePath,
 				sentAt: chatMessages.sentAt,
 				senderId: chatMessages.senderId,
 			})
@@ -151,7 +176,7 @@ export const chatRouter = {
 						party: { id: r.partyId, title: r.partyTitle },
 						lastMessage: last
 							? {
-									body: last.body,
+									body: last.body || (last.imagePath ? "사진" : ""),
 									sentAt: last.sentAt,
 									sender: last.senderId === userId ? ("me" as const) : ("partner" as const),
 								}
@@ -179,8 +204,24 @@ export const chatRouter = {
 			.values({ roomId: room.id, senderId: userId, body: input.body })
 			.returning();
 		if (!message) throw new Error("Insert returned no row");
-		const { senderId: _, ...rest } = message;
-		return { ...rest, sender: "me" as const };
+		return toMessage(message, userId, new Map());
+	}),
+
+	sendImage: authed.chat.sendImage.handler(async ({ context, input, errors }) => {
+		const { db, storage, userId } = context;
+		const room = await loadRoom(db, input.roomId, userId);
+		if (!room) throw errors.NOT_FOUND();
+		// zod가 타입만 간단히 선언한 File이라, 실제 값(Workers의 File = Blob)으로 다룹니다.
+		const file = input.file as unknown as Blob;
+		const ext = IMAGE_EXTENSIONS[file.type] ?? "jpg";
+		const path = `${room.id}/${crypto.randomUUID()}.${ext}`;
+		await storage.upload(path, file, file.type);
+		const [message] = await db
+			.insert(chatMessages)
+			.values({ roomId: room.id, senderId: userId, imagePath: path })
+			.returning();
+		if (!message) throw new Error("Insert returned no row");
+		return toMessage(message, userId, await storage.signedUrls([path]));
 	}),
 
 	setAppointment: authed.chat.setAppointment.handler(async ({ context, input, errors }) => {
@@ -201,6 +242,6 @@ export const chatRouter = {
 		});
 		const updated = await loadRoom(db, room.id, userId);
 		if (!updated) throw errors.NOT_FOUND();
-		return roomView(db, updated, userId);
+		return roomView(db, context.storage, updated, userId);
 	}),
 };

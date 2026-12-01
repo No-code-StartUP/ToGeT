@@ -7,7 +7,10 @@ export const chatMessageSchema = z.object({
 	roomId: z.string(),
 	/** 내가 보냈으면 "me", 상대가 보냈으면 "partner". */
 	sender: z.enum(["me", "partner"]),
-	body: z.string().trim().min(1, "메시지를 입력해주세요").max(1000, "1000자 이내로 입력해주세요"),
+	/** 글. 사진만 보낸 메시지는 빈 문자열입니다. */
+	body: z.string(),
+	/** 사진 주소(하루 동안 열리는 서명된 주소). 사진이 없으면 null. */
+	imageUrl: z.string().nullable(),
 	sentAt: z.iso.datetime(),
 });
 
@@ -49,7 +52,23 @@ export const chatRoomSummarySchema = z.object({
 
 export type ChatRoomSummary = z.infer<typeof chatRoomSummarySchema>;
 
-export const chatSendInputSchema = chatMessageSchema.pick({ roomId: true, body: true });
+export const chatSendInputSchema = z.object({
+	roomId: z.string(),
+	body: z.string().trim().min(1, "메시지를 입력해주세요").max(1000, "1000자 이내로 입력해주세요"),
+});
+
+/** 보낼 수 있는 사진: 10MB 이하 JPG·PNG·WEBP·GIF. */
+export const MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024;
+export const chatImageInputSchema = z.object({
+	roomId: z.string(),
+	file: z
+		.file()
+		.max(MAX_CHAT_IMAGE_BYTES, "10MB 이하 사진만 보낼 수 있어요")
+		.mime(
+			["image/jpeg", "image/png", "image/webp", "image/gif"],
+			"사진(JPG, PNG, WEBP, GIF)만 보낼 수 있어요",
+		),
+});
 
 export const appointmentInputSchema = appointmentSchema.extend({ roomId: z.string() });
 
@@ -85,6 +104,11 @@ export const chatContract = {
 		.route({ method: "POST", path: "/chat/messages", summary: "Send a message", tags: ["chat"] })
 		.errors(roomNotFound)
 		.input(chatSendInputSchema)
+		.output(chatMessageSchema),
+	sendImage: oc
+		.route({ method: "POST", path: "/chat/images", summary: "Send a photo", tags: ["chat"] })
+		.errors(roomNotFound)
+		.input(chatImageInputSchema)
 		.output(chatMessageSchema),
 	/** 약속 정하기(모임장만). 정하면 대화방에 안내 메시지가 함께 올라갑니다. */
 	setAppointment: oc

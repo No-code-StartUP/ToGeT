@@ -1,7 +1,7 @@
 import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
-import { clientAs, createUser, db } from "./client";
+import { clientAs, createUser, db, fakeStorage } from "./client";
 
 let hostId: string;
 let guestId: string;
@@ -102,6 +102,34 @@ describe("chat API", () => {
 			at,
 			spot: "체육관 입구",
 		});
+	});
+
+	it("sends photos to private storage and shows them with a signed URL", async () => {
+		const file = new File([new Uint8Array(2048)], "court.png", { type: "image/png" });
+		const message = await clientAs(guestId).chat.sendImage({ roomId, file });
+		expect(message).toMatchObject({ sender: "me", body: "" });
+		expect(message.imageUrl).toMatch(new RegExp(`^signed://${roomId}/.+.png$`));
+		const stored = fakeStorage.files.get(message.imageUrl?.replace("signed://", "") ?? "");
+		expect(stored).toEqual({ size: 2048, contentType: "image/png" });
+
+		const asHost = await clientAs(hostId).chat.room({ roomId });
+		expect(asHost.messages.at(-1)).toMatchObject({ sender: "partner", imageUrl: message.imageUrl });
+		const [summary] = await clientAs(hostId).chat.rooms({});
+		expect(summary?.lastMessage?.body).toBe("사진");
+	});
+
+	it("rejects files that are not photos or are over 10MB", async () => {
+		const text = new File(["hi"], "note.txt", { type: "text/plain" });
+		const [wrongType] = await safe(clientAs(guestId).chat.sendImage({ roomId, file: text }));
+		expect(wrongType).toMatchObject({ code: "BAD_REQUEST" });
+		const huge = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.jpg", {
+			type: "image/jpeg",
+		});
+		const [tooBig] = await safe(clientAs(guestId).chat.sendImage({ roomId, file: huge }));
+		expect(tooBig).toMatchObject({ code: "BAD_REQUEST" });
+		const photo = new File([new Uint8Array(10)], "a.jpg", { type: "image/jpeg" });
+		const [stranger] = await safe(clientAs(strangerId).chat.sendImage({ roomId, file: photo }));
+		expect(isDefinedError(stranger) && stranger.code).toBe("NOT_FOUND");
 	});
 
 	it("hides a room from people who are not in it", async () => {

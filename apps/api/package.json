@@ -11,6 +11,7 @@
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
 		"db:import-facilities": "bun --env-file=.dev.vars scripts/import-facilities.ts",
+		"db:setup-storage": "bun --env-file=.dev.vars scripts/setup-storage.ts",
 		"db:seed": "bun --env-file=.dev.vars scripts/seed.ts",
 		"db:studio": "drizzle-kit studio",
 		"ensure-assets": "mkdir -p ../web/dist",

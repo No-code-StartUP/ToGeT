@@ -180,6 +180,9 @@ export const chatMessages = pgTable("chat_messages", {
 	senderId: uuid("sender_id")
 		.notNull()
 		.references(() => profiles.id, { onDelete: "cascade" }),
-	body: text("body").notNull(),
+	/** 사진만 보낸 메시지는 빈 문자열. */
+	body: text("body").notNull().default(""),
+	/** 채팅 사진의 Storage 경로(chat-images 버킷). 사진이 없으면 null. */
+	imagePath: text("image_path"),
 	sentAt: timestamp("sent_at").notNull().default(sql`now()`),
 }).enableRLS();

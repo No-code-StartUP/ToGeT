@@ -40,9 +40,11 @@ export {
 	type ChatMessage,
 	type ChatRoom,
 	type ChatRoomSummary,
+	chatImageInputSchema,
 	chatMessageSchema,
 	chatRoomSchema,
 	chatSendInputSchema,
+	MAX_CHAT_IMAGE_BYTES,
 } from "./chat";
 export { type Facility, facilitySchema } from "./facility";
 export {

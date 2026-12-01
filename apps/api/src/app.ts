@@ -8,6 +8,7 @@ import type { AiClient } from "./ai";
 import type { Db } from "./db";
 import type { Context } from "./orpc";
 import { router } from "./router";
+import type { ImageStorage } from "./storage";
 
 /** 앱이 바깥에 기대는 것들. 운영은 `index.ts`, 테스트는 `test/client.ts`가 채웁니다. */
 export type AppDeps = {
@@ -17,6 +18,8 @@ export type AppDeps = {
 	verifyToken: (token: string, env: Env) => Promise<string | null>;
 	/** AI 클라이언트. */
 	ai: (env: Env) => AiClient;
+	/** 채팅 사진 저장소. */
+	storage: (env: Env) => ImageStorage;
 };
 
 // Log server faults only; expected client errors (400/404…) are just responses.
@@ -61,7 +64,7 @@ export function createApp(deps: AppDeps) {
 		const userId = token ? await deps.verifyToken(token, c.env) : null;
 		const { db, close } = deps.connect(c.env);
 		try {
-			return await handle({ db, userId, ai: deps.ai(c.env) });
+			return await handle({ db, userId, ai: deps.ai(c.env), storage: deps.storage(c.env) });
 		} finally {
 			if (close) c.executionCtx.waitUntil(close());
 		}

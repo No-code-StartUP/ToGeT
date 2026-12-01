@@ -41,6 +41,11 @@ export const fakeAi = {
 };
 
 /** 토큰 검증 대신 Bearer 값을 그대로 사용자 id로 씁니다. */
+/** 가짜 사진 저장소. 올린 파일은 `fakeStorage.files`에 쌓이고, 주소는 "signed://경로"입니다. */
+export const fakeStorage = {
+	files: new Map<string, { size: number; contentType: string }>(),
+};
+
 export const app = createApp({
 	connect: () => ({ db }),
 	verifyToken: async (token) => token,
@@ -49,6 +54,12 @@ export const app = createApp({
 			fakeAi.prompts.push(prompt);
 			return fakeAi.respond(prompt);
 		},
+	}),
+	storage: () => ({
+		upload: async (path, file, contentType) => {
+			fakeStorage.files.set(path, { size: file.size, contentType });
+		},
+		signedUrls: async (paths) => new Map(paths.map((p) => [p, `signed://${p}`])),
 	}),
 });
 

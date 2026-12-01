@@ -49,6 +49,7 @@ bun run deploy       # build → wrangler deploy (`wrangler login`, 시크릿 �
 bun run lint:fix     # 포맷/import 순서 자동 수정
 bun run db:generate  # apps/api/src/db/schema.ts 변경으로부터 SQL 마이그레이션 생성
 bun run db:migrate   # Supabase에 마이그레이션 적용
+bun run db:setup-storage      # 채팅 사진용 비공개 Storage 버킷 만들기
 bun run db:import-facilities  # 공공시설 엑셀(apps/api/data)을 Supabase에 적재
 bun run db:seed      # Supabase에 데모 사용자·데이터 (재)삽입 (시설 적재 후)
 bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-case | group/name>

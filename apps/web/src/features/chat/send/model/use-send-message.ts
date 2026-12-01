@@ -25,6 +25,7 @@ export function useSendMessage(roomId: string) {
 									roomId,
 									sender: "me",
 									body,
+									imageUrl: null,
 									sentAt: new Date().toISOString(),
 								},
 							],

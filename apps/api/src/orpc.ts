@@ -2,6 +2,7 @@ import { contract } from "@app/contract";
 import { implement, ORPCError } from "@orpc/server";
 import type { AiClient } from "./ai";
 import type { Db } from "./db";
+import type { ImageStorage } from "./storage";
 
 export type Context = {
 	db: Db;
@@ -9,6 +10,8 @@ export type Context = {
 	userId: string | null;
 	/** 구조화된 JSON을 돌려주는 AI(운영은 Gemini). */
 	ai: AiClient;
+	/** 채팅 사진 저장소(운영은 Supabase Storage). */
+	storage: ImageStorage;
 };
 
 /** Contract-bound procedure builder. Every router implements a slice of it. */
