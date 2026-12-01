@@ -1,6 +1,6 @@
 import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
-import { app, clientAs, createUser, testEnv } from "./client";
+import { app, clientAs, createUser } from "./client";
 import { insertFacility } from "./fixtures";
 
 let meId: string;
@@ -101,11 +101,9 @@ describe("facility API", () => {
 
 	it("limits the number of results, also over REST", async () => {
 		expect(await clientAs(meId).facility.list({ limit: 2 })).toHaveLength(2);
-		const rest = await app.request(
-			"/api/facilities?category=sports&limit=1",
-			{ headers: { Authorization: `Bearer ${meId}` } },
-			testEnv,
-		);
+		const rest = await app.request("/api/facilities?category=sports&limit=1", {
+			headers: { Authorization: `Bearer ${meId}` },
+		});
 		expect(rest.status).toBe(200);
 		const body = (await rest.json()) as { id: string }[];
 		expect(body.map((f) => f.id)).toEqual(["near"]);

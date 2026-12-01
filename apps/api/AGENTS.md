@@ -1,6 +1,6 @@
 # apps/api
 
-Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contract`를
+Node에서 도는 Hono입니다(배포는 Vercel 함수, 로컬은 `src/dev.ts`). 모든 엔드포인트는 `@app/contract`를
 구현한 oRPC 프로시저이고, 같은 라우터가 두 방식으로 제공됩니다.
 
 - `/api/rpc/*`: 타입이 있는 RPC. `apps/web`이 호출하는 쪽
@@ -13,8 +13,11 @@ Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contrac
 바뀝니다.
 
 ```
-src/app.ts           Hono 앱 + RPC/OpenAPI 핸들러. DB 연결과 토큰 검증은 주입받음
-src/index.ts         운영용 조립(Supabase 연결, JWT 검증). Workers용 default export
+src/app.ts           Hono 앱 + RPC/OpenAPI 핸들러. DB·토큰 검증·AI·Storage는 주입받음(AppDeps)
+src/env.ts           서버 환경 변수 스키마(zod). `process.env`는 여기서만 읽음
+src/server.ts        운영용 조립(Supabase 연결, JWT 검증, Gemini, Storage) → Node 요청 처리기
+src/index.ts         Vercel 함수 진입점(default export = 요청 처리기)
+src/dev.ts           로컬 개발 서버(:8787, `.dev.vars`를 읽음)
 src/auth.ts          Supabase access token을 프로젝트 JWKS로 검증 → 사용자 id
 src/orpc.ts          `os`/`authed`: 계약에 묶인 빌더 + 요청 Context (db, userId)
 src/router.ts        루트 라우터, 계약 네임스페이스당 키 하나
@@ -29,8 +32,8 @@ src/geo.ts           거리 계산 SQL, "도보 N분" 같은 표시 규칙
 test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
 
-**DB:** Supabase Postgres. 요청마다 트랜잭션 풀러(`DATABASE_URL`, 6543)로
-연결하고 응답 뒤에 닫습니다(Workers는 요청 사이에 소켓을 못 나눠 씀). 모든 테이블에
+**DB:** Supabase Postgres. 트랜잭션 풀러(`DATABASE_URL`, 6543)에 작은 연결
+묶음(최대 3개, prepared statement 끔)을 열어 함수 인스턴스 안에서 재사용합니다(`src/db/index.ts`). 모든 테이블에
 RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
 수 없습니다. 데이터는 항상 이 API를 거칩니다.
 
@@ -75,8 +78,10 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 클라이언트), `createUser(nickname)`(가입과 같은 경로로 사용자 생성), `db`(데이터를
 직접 넣을 때)를 씁니다. 테스트에서는 Bearer 값이 그대로 사용자 id입니다.
 
-시크릿은 로컬 `.dev.vars`, 배포는 `wrangler secret put <이름>`입니다. 이름을 더하면
-`bun run cf-typegen`으로 `Env` 타입을 다시 만들고 여기에 적어두세요.
+**배포:** 루트의 `scripts/vercel-output.ts`가 `src/index.ts`를 파일 하나(`index.mjs`)로
+묶어 Vercel Node 함수(서울 `icn1`, 최대 30초)로 만듭니다. 함수 인스턴스 하나가 요청 사이에
+DB 연결 묶음을 재사용합니다. 시크릿은 로컬 `.dev.vars`, 배포는 Vercel 프로젝트의
+Environment Variables입니다. 이름을 더하면 `src/env.ts`의 스키마와 이 문서를 고치세요.
 
 ## 규칙
 
@@ -93,9 +98,9 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
   마이그레이션은 절대 수정하지 말고 새로 생성하세요. 함수·트리거처럼 스키마로
   표현할 수 없는 것은 `bunx drizzle-kit generate --custom --name <이름>`.
   새 테이블은 `.enableRLS()`를 붙입니다.
-- **바인딩:** `wrangler.jsonc`를 바꾼 뒤에는 `bun run cf-typegen`으로
-  `worker-configuration.d.ts`(전역 `Env` 타입)를 다시 생성합니다. 이 파일은
-  직접 수정하지 마세요.
+- **외부 서비스는 주입.** 새 외부 서비스는 `AppDeps`에 넣고 `src/server.ts`에서
+  조립합니다. 핸들러에서 `process.env`를 읽거나 클라이언트를 직접 만들지 마세요
+  (테스트에서 가짜로 바꿀 수 없게 됩니다).
 - **테스트:** 새 프로시저마다 `test/`에 테스트를 추가하고 `clientAs(...)`로
   호출합니다. 테스트 파일마다 모든 마이그레이션이 적용된 새 PGlite를 받습니다.
   다른 사람으로는 안 되는 경우(권한)도 함께 테스트합니다.

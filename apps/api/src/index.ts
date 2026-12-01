@@ -1,15 +1,6 @@
-import { geminiClient } from "./ai";
-import { createApp } from "./app";
-import { verifySupabaseToken } from "./auth";
-import { connectDb } from "./db";
-import { supabaseImageStorage } from "./storage";
+import { createRequestListener } from "./server";
 
-const app = createApp({
-	connect: (env) => connectDb(env.DATABASE_URL),
-	verifyToken: (token, env) => verifySupabaseToken(token, env.SUPABASE_URL),
-	ai: (env) => geminiClient(env.GEMINI_API_KEY),
-	storage: (env) => supabaseImageStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
-});
-
-// Workers runtime requires the app as the module's default export.
-export default app;
+// Vercel 함수 진입점(Build Output API, Node.js). `scripts/vercel-output.ts`가 이 파일을
+// 하나로 묶어 .vercel/output/functions/api.func/index.mjs로 만듭니다. Vercel의 Node 함수는
+// (req, res) 처리기를 default export로 받습니다.
+export default createRequestListener();

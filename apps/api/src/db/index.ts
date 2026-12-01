@@ -7,13 +7,12 @@ import * as schema from "./schema";
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 /**
- * 요청 하나가 쓰는 Supabase Postgres 연결. Workers는 요청 사이에 소켓을
- * 나눠 쓸 수 없어서 요청마다 열고, 응답 뒤에 `close`로 닫습니다.
- * 트랜잭션 풀러(6543)라서 prepared statement는 끕니다.
+ * Supabase Postgres 연결. 서버 프로세스(Vercel 함수 인스턴스) 하나가 작은 연결 묶음을
+ * 재사용합니다. 트랜잭션 풀러(6543)라서 prepared statement는 끕니다.
  */
-export function connectDb(url: string): { db: Db; close: () => Promise<void> } {
-	const client = postgres(url, { prepare: false, max: 1 });
-	return { db: drizzle(client, { schema }), close: () => client.end({ timeout: 5 }) };
+export function createDb(url: string): Db {
+	const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20 });
+	return drizzle(client, { schema });
 }
 
 export { schema };

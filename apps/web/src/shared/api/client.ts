@@ -5,8 +5,8 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { supabase } from "./supabase";
 
-// Same-origin in both dev (Vite proxies /api to wrangler) and production
-// (one Worker serves the app and the API), so no base URL to configure.
+// Same-origin in both dev (Vite proxies /api to the API dev server) and production
+// (Vercel routes /api/* to the API function), so no base URL to configure.
 const link = new RPCLink({
 	url: `${window.location.origin}/api/rpc`,
 	// 요청마다 지금 세션의 access token을 붙입니다(만료됐으면 supabase-js가 먼저 갱신).

@@ -1,6 +1,6 @@
 import { safe } from "@orpc/client";
 import { describe, expect, it } from "vitest";
-import { app, clientAs, createUser, testEnv } from "./client";
+import { app, clientAs, createUser } from "./client";
 
 describe("system API", () => {
 	it("answers health over RPC without logging in", async () => {
@@ -8,10 +8,10 @@ describe("system API", () => {
 	});
 
 	it("serves the REST endpoint and API docs", async () => {
-		const health = await app.request("/api/health", {}, testEnv);
+		const health = await app.request("/api/health", {});
 		expect(await health.json()).toEqual({ status: "ok" });
 
-		const docs = await app.request("/api/docs", {}, testEnv);
+		const docs = await app.request("/api/docs", {});
 		expect(docs.status).toBe(200);
 	});
 });
@@ -21,11 +21,11 @@ describe("auth", () => {
 		const [error] = await safe(clientAs(null).party.list({}));
 		expect(error).toMatchObject({ code: "UNAUTHORIZED", status: 401 });
 
-		const rest = await app.request(
-			"/api/parties",
-			{ method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
-			testEnv,
-		);
+		const rest = await app.request("/api/parties", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{}",
+		});
 		expect(rest.status).toBe(401);
 	});
 

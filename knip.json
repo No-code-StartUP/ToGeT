@@ -21,9 +21,8 @@
 			]
 		},
 		"apps/api": {
-			"entry": ["test/**/*.ts", "scripts/**/*.ts"],
-			"project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"],
-			"ignoreDependencies": ["cloudflare"]
+			"entry": ["src/index.ts", "test/**/*.ts", "scripts/**/*.ts"],
+			"project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
 		},
 		"packages/contract": {
 			"project": ["src/**/*.ts"]

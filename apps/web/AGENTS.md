@@ -29,5 +29,5 @@ Feature-Sliced Design으로 구성한 Vite + React 19 SPA입니다. 레이어와
 - **UI** 프리미티브는 `src/shared/ui`(Base UI 기반 shadcn)에 있습니다. 이
   디렉터리에서 `bunx shadcn@latest add <component>`로 추가하세요.
   `components.json`이 이미 `shared/ui`와 `shared/lib`를 가리킵니다.
-- `/api`는 `bun run dev` 중에는 API로 프록시되고, 프로덕션에서는 같은 Worker가
-  제공하므로 API base URL을 설정할 필요가 없습니다.
+- `/api`는 `bun run dev` 중에는 API로 프록시되고, 프로덕션에서는 Vercel이 같은
+  주소의 `/api/*`를 API 함수로 보내므로 API base URL을 설정할 필요가 없습니다.

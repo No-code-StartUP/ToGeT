@@ -40,30 +40,28 @@ export const fakeAi = {
 	prompts: [] as string[],
 };
 
-/** 토큰 검증 대신 Bearer 값을 그대로 사용자 id로 씁니다. */
 /** 가짜 사진 저장소. 올린 파일은 `fakeStorage.files`에 쌓이고, 주소는 "signed://경로"입니다. */
 export const fakeStorage = {
 	files: new Map<string, { size: number; contentType: string }>(),
 };
 
+/** 토큰 검증 대신 Bearer 값을 그대로 사용자 id로 씁니다. */
 export const app = createApp({
-	connect: () => ({ db }),
+	db,
 	verifyToken: async (token) => token,
-	ai: () => ({
+	ai: {
 		generateJson: async (prompt) => {
 			fakeAi.prompts.push(prompt);
 			return fakeAi.respond(prompt);
 		},
-	}),
-	storage: () => ({
+	},
+	storage: {
 		upload: async (path, file, contentType) => {
 			fakeStorage.files.set(path, { size: file.size, contentType });
 		},
 		signedUrls: async (paths) => new Map(paths.map((p) => [p, `signed://${p}`])),
-	}),
+	},
 });
-
-export const testEnv = {} as Env;
 
 /** apps/web과 같은 타입이 있는 클라이언트. `userId`를 주면 그 사람으로 로그인한 상태입니다. */
 export function clientAs(userId: string | null): ContractRouterClient<Contract> {
@@ -71,7 +69,7 @@ export function clientAs(userId: string | null): ContractRouterClient<Contract> 
 		new RPCLink({
 			url: "http://test.local/api/rpc",
 			headers: userId ? { Authorization: `Bearer ${userId}` } : {},
-			fetch: async (request) => app.fetch(request, testEnv),
+			fetch: async (request) => app.fetch(request),
 		}),
 	);
 }

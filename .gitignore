@@ -22,7 +22,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .env.production.local
 .env.local
 
-# wrangler local secrets
+# API local secrets (apps/api/.dev.vars)
 .dev.vars
 .dev.vars.*
 
@@ -40,8 +40,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # turborepo
 .turbo
 
-# wrangler local state
-.wrangler
-
 # Office 잠금 파일 (엑셀을 열어 둔 동안 생김)
 ~$*
+
+# Vercel 배포 묶음(scripts/vercel-output.ts가 만듦)
+.vercel

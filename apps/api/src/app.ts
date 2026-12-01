@@ -10,16 +10,16 @@ import type { Context } from "./orpc";
 import { router } from "./router";
 import type { ImageStorage } from "./storage";
 
-/** 앱이 바깥에 기대는 것들. 운영은 `index.ts`, 테스트는 `test/client.ts`가 채웁니다. */
+/** 앱이 바깥에 기대는 것들. 운영은 `server.ts`, 테스트는 `test/client.ts`가 채웁니다. */
 export type AppDeps = {
-	/** 요청 하나가 쓸 DB. `close`가 있으면 응답 뒤에 부릅니다. */
-	connect: (env: Env) => { db: Db; close?: () => Promise<void> };
+	/** DB(연결은 프로세스가 살아 있는 동안 재사용). */
+	db: Db;
 	/** Bearer 토큰을 사용자 id로 바꿉니다. 틀린 토큰이면 null. */
-	verifyToken: (token: string, env: Env) => Promise<string | null>;
+	verifyToken: (token: string) => Promise<string | null>;
 	/** AI 클라이언트. */
-	ai: (env: Env) => AiClient;
+	ai: AiClient;
 	/** 채팅 사진 저장소. */
-	storage: (env: Env) => ImageStorage;
+	storage: ImageStorage;
 };
 
 // Log server faults only; expected client errors (400/404…) are just responses.
@@ -52,25 +52,18 @@ const openAPIHandler = new OpenAPIHandler(router, {
 	],
 });
 
-type Env_ = { Bindings: Env };
-
 export function createApp(deps: AppDeps) {
 	async function withContext(
-		c: HonoContext<Env_>,
+		c: HonoContext,
 		handle: (context: Context) => Promise<Response | undefined>,
 	) {
 		const header = c.req.header("Authorization");
 		const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
-		const userId = token ? await deps.verifyToken(token, c.env) : null;
-		const { db, close } = deps.connect(c.env);
-		try {
-			return await handle({ db, userId, ai: deps.ai(c.env), storage: deps.storage(c.env) });
-		} finally {
-			if (close) c.executionCtx.waitUntil(close());
-		}
+		const userId = token ? await deps.verifyToken(token) : null;
+		return handle({ db: deps.db, userId, ai: deps.ai, storage: deps.storage });
 	}
 
-	const app = new Hono<Env_>();
+	const app = new Hono();
 
 	app.use("/api/rpc/*", async (c, next) => {
 		const response = await withContext(c, async (context) => {
