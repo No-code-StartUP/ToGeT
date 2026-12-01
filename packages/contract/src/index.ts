@@ -58,7 +58,16 @@ export {
 	type Sport,
 	sportSchema,
 } from "./party";
-export { type Post, type PostCategory, postCategorySchema, postSchema } from "./post";
+export {
+	type Comment,
+	commentCreateInputSchema,
+	commentSchema,
+	type Post,
+	type PostCategory,
+	postCategorySchema,
+	postCreateInputSchema,
+	postSchema,
+} from "./post";
 export { type Profile, profileSchema } from "./profile";
 export {
 	type RecordOverview,

@@ -1,3 +1,4 @@
+import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
 import { clientAs, createUser, db } from "./client";
@@ -51,5 +52,58 @@ describe("post API", () => {
 			expect.objectContaining({ id: "question" }),
 			expect.objectContaining({ id: "tip" }),
 		]);
+	});
+});
+
+describe("writing, comments and likes", () => {
+	it("writes a post as me and shows it first", async () => {
+		const post = await clientAs(meId).post.create({
+			category: "tip",
+			title: "세미나실 꿀팁",
+			body: "오전에 가면 한산해요",
+		});
+		expect(post).toMatchObject({ authorName: "나", isMine: true, likeCount: 0, likedByMe: false });
+		expect((await clientAs(meId).post.list({}))[0]?.id).toBe(post.id);
+	});
+
+	it("rejects an empty title or body", async () => {
+		const [error] = await safe(
+			clientAs(meId).post.create({ category: "chat", title: " ", body: "내용" }),
+		);
+		expect(error).toMatchObject({ code: "BAD_REQUEST" });
+	});
+
+	it("adds comments in order and counts them", async () => {
+		const other = await createUser("댓글러");
+		await clientAs(other).post.comment({ postId: "tip", body: "좋은 정보예요" });
+		const mine = await clientAs(meId).post.comment({ postId: "tip", body: "감사해요" });
+		expect(mine).toMatchObject({ authorName: "나", isMine: true });
+
+		const { post, comments } = await clientAs(meId).post.get({ id: "tip" });
+		expect(post.commentCount).toBe(2);
+		expect(comments.map((c) => [c.authorName, c.body, c.isMine])).toEqual([
+			["댓글러", "좋은 정보예요", false],
+			["나", "감사해요", true],
+		]);
+	});
+
+	it("toggles a like and keeps it per person", async () => {
+		const first = await clientAs(meId).post.toggleLike({ id: "tip" });
+		expect(first).toEqual({ liked: true, likeCount: 1 });
+		expect((await clientAs(meId).post.get({ id: "tip" })).post.likedByMe).toBe(true);
+		const someoneElse = await createUser("이웃");
+		expect((await clientAs(someoneElse).post.get({ id: "tip" })).post.likedByMe).toBe(false);
+
+		expect(await clientAs(meId).post.toggleLike({ id: "tip" })).toEqual({
+			liked: false,
+			likeCount: 0,
+		});
+	});
+
+	it("returns NOT_FOUND for an unknown post", async () => {
+		const [get] = await safe(clientAs(meId).post.get({ id: "missing" }));
+		expect(isDefinedError(get) && get.code).toBe("NOT_FOUND");
+		const [like] = await safe(clientAs(meId).post.toggleLike({ id: "missing" }));
+		expect(isDefinedError(like) && like.code).toBe("NOT_FOUND");
 	});
 });

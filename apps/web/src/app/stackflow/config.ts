@@ -9,6 +9,8 @@ declare module "@stackflow/config" {
 	interface Register {
 		HomePage: Record<string, never>;
 		CommunityPage: Record<string, never>;
+		PostCreatePage: Record<string, never>;
+		PostDetailPage: { postId: string };
 		RecordsPage: Record<string, never>;
 		PartyCreatePage: Record<string, never>;
 		PartyDetailPage: { partyId: string };
@@ -21,6 +23,8 @@ export const config = defineConfig({
 	activities: [
 		{ name: "HomePage", route: "/" },
 		{ name: "CommunityPage", route: "/community" },
+		{ name: "PostCreatePage", route: "/posts/new" },
+		{ name: "PostDetailPage", route: "/posts/:postId" },
 		{ name: "RecordsPage", route: "/records" },
 		{ name: "PartyCreatePage", route: "/parties/new" },
 		{ name: "PartyDetailPage", route: "/parties/:partyId" },

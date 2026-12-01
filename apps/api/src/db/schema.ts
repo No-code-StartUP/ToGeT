@@ -128,6 +128,33 @@ export const posts = pgTable("posts", {
 	createdAt: createdAt(),
 }).enableRLS();
 
+export const postComments = pgTable("post_comments", {
+	id: id(),
+	postId: text("post_id")
+		.notNull()
+		.references(() => posts.id, { onDelete: "cascade" }),
+	authorId: uuid("author_id")
+		.notNull()
+		.references(() => profiles.id, { onDelete: "cascade" }),
+	body: text("body").notNull(),
+	createdAt: createdAt(),
+}).enableRLS();
+
+/** 누가 어떤 글에 공감했는지. 글의 like_count는 이 행을 더하고 뺄 때 함께 바뀝니다. */
+export const postLikes = pgTable(
+	"post_likes",
+	{
+		postId: text("post_id")
+			.notNull()
+			.references(() => posts.id, { onDelete: "cascade" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		createdAt: createdAt(),
+	},
+	(t) => [primaryKey({ columns: [t.postId, t.userId] })],
+).enableRLS();
+
 /** 내가 다녀온 시설. */
 export const visits = pgTable("visits", {
 	id: id(),

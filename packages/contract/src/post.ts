@@ -2,7 +2,9 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 /** 커뮤니티 게시판 분류. */
-export const postCategorySchema = z.enum(["chat", "tip", "question", "review"]);
+export const postCategorySchema = z.enum(["chat", "tip", "question", "review"], {
+	message: "글 분류를 골라주세요",
+});
 
 export type PostCategory = z.infer<typeof postCategorySchema>;
 
@@ -10,15 +12,37 @@ export type PostCategory = z.infer<typeof postCategorySchema>;
 export const postSchema = z.object({
 	id: z.string(),
 	category: postCategorySchema,
-	title: z.string(),
-	body: z.string(),
+	title: z.string().trim().min(1, "제목을 입력해주세요").max(60, "60자 이내로 입력해주세요"),
+	body: z.string().trim().min(1, "내용을 입력해주세요").max(2000, "2000자 이내로 입력해주세요"),
 	authorName: z.string(),
+	/** 내가 쓴 글인지. */
+	isMine: z.boolean(),
 	likeCount: z.number().int().min(0),
+	/** 내가 공감했는지. */
+	likedByMe: z.boolean(),
 	commentCount: z.number().int().min(0),
 	createdAt: z.iso.datetime(),
 });
 
 export type Post = z.infer<typeof postSchema>;
+
+export const postCreateInputSchema = postSchema.pick({ category: true, title: true, body: true });
+
+export const commentSchema = z.object({
+	id: z.string(),
+	authorName: z.string(),
+	isMine: z.boolean(),
+	body: z.string().trim().min(1, "댓글을 입력해주세요").max(500, "500자 이내로 입력해주세요"),
+	createdAt: z.iso.datetime(),
+});
+
+export type Comment = z.infer<typeof commentSchema>;
+
+export const commentCreateInputSchema = commentSchema
+	.pick({ body: true })
+	.extend({ postId: z.string() });
+
+const postNotFound = { NOT_FOUND: { message: "Post not found" } };
 
 export const postContract = {
 	list: oc
@@ -31,4 +55,30 @@ export const postContract = {
 			}),
 		)
 		.output(z.array(postSchema)),
+	create: oc
+		.route({ method: "POST", path: "/posts", summary: "Write a post", tags: ["posts"] })
+		.input(postCreateInputSchema)
+		.output(postSchema),
+	/** 글과 댓글(오래된 순). */
+	get: oc
+		.route({ method: "GET", path: "/posts/{id}", summary: "A post with comments", tags: ["posts"] })
+		.errors(postNotFound)
+		.input(z.object({ id: z.string() }))
+		.output(z.object({ post: postSchema, comments: z.array(commentSchema) })),
+	comment: oc
+		.route({
+			method: "POST",
+			path: "/posts/{postId}/comments",
+			summary: "Write a comment",
+			tags: ["posts"],
+		})
+		.errors(postNotFound)
+		.input(commentCreateInputSchema)
+		.output(commentSchema),
+	/** 공감 누르기/취소(누를 때마다 바뀜). */
+	toggleLike: oc
+		.route({ method: "POST", path: "/posts/{id}/like", summary: "Like or unlike", tags: ["posts"] })
+		.errors(postNotFound)
+		.input(z.object({ id: z.string() }))
+		.output(z.object({ liked: z.boolean(), likeCount: z.number().int().min(0) })),
 };

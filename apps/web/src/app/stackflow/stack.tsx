@@ -8,6 +8,8 @@ import { CommunityPage } from "@/pages/community";
 import { HomePage } from "@/pages/home";
 import { PartyCreatePage } from "@/pages/party-create";
 import { PartyDetailPage } from "@/pages/party-detail";
+import { PostCreatePage } from "@/pages/post-create";
+import { PostDetailPage } from "@/pages/post-detail";
 import { RecordsPage } from "@/pages/records";
 import { config } from "./config";
 
@@ -19,6 +21,8 @@ export const { Stack } = stackflow({
 		RecordsPage,
 		PartyCreatePage,
 		PartyDetailPage,
+		PostCreatePage,
+		PostDetailPage,
 		ChatPage,
 		ChatListPage,
 	},

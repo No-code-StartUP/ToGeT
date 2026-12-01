@@ -9,3 +9,8 @@ export function usePostsQuery(input: { category?: PostCategory; query?: string }
 		placeholderData: keepPreviousData,
 	});
 }
+
+/** 글 하나와 댓글. */
+export function usePostQuery(id: string) {
+	return useQuery(orpc.post.get.queryOptions({ input: { id } }));
+}
