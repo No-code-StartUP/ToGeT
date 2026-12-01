@@ -6,9 +6,13 @@ export type AiClient = {
 	generateJson: (prompt: string, schema: Record<string, unknown>) => Promise<unknown>;
 };
 
-/** 2026-11 기준 새 키로 쓸 수 있는 Flash 모델. 바꾸면 `facility.recommend`를 다시 확인하세요. */
-const GEMINI_MODEL = "gemini-3.8-flash";
-const TIMEOUT_MS = 20_000;
+/**
+ * 후보 12곳 중 고르는 일이라 Lite로 충분합니다. 2026-12 무료 키로 잰 응답 시간이
+ * 3.8-flash는 12~42초, 3.5-flash-lite는 1~2초였습니다. 바꾸면 `facility.recommend`를 다시 확인하세요.
+ */
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+/** Vercel 함수 한도(maxDuration 30초, scripts/vercel-output.ts) 안에서 끝나게. */
+const TIMEOUT_MS = 25_000;
 
 export class AiUnavailableError extends Error {}
 
@@ -26,7 +30,12 @@ export function geminiClient(apiKey: string | undefined): AiClient {
 						headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
 						body: JSON.stringify({
 							contents: [{ role: "user", parts: [{ text: prompt }] }],
-							generationConfig: { responseMimeType: "application/json", responseSchema: schema },
+							generationConfig: {
+								responseMimeType: "application/json",
+								responseSchema: schema,
+								// 후보 중 고르기라 깊게 생각할 필요가 없습니다.
+								thinkingConfig: { thinkingLevel: "low" },
+							},
 						}),
 						signal: AbortSignal.timeout(TIMEOUT_MS),
 					},
