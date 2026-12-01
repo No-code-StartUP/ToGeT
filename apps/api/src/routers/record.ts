@@ -1,11 +1,60 @@
-import { asc, eq } from "drizzle-orm";
-import { schema } from "../db";
+import { and, asc, eq, isNotNull, lt, or, sql } from "drizzle-orm";
+import { type Db, schema } from "../db";
 import { authed } from "../orpc";
 
-const { facilities, reviews, visits } = schema;
+const { facilities, parties, partyMembers, reviews, visits } = schema;
+
+/** "2026-12-03" — 모임 시작 시각의 한국 날짜. */
+const kstDate = (iso: string) =>
+	new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * 끝난 모임(내가 모임장이거나 참여한 것)을 방문 기록으로 옮깁니다. 모임 하나당
+ * 한 사람에게 한 번만 생기고(visits의 user_id+party_id 유일), 장소가 없는 모임은 건너뜁니다.
+ */
+async function recordFinishedParties(db: Db, userId: string) {
+	const finished = await db
+		.select({
+			id: parties.id,
+			title: parties.title,
+			facilityId: parties.facilityId,
+			startsAt: parties.startsAt,
+			memberCount: parties.memberCount,
+		})
+		.from(parties)
+		.leftJoin(
+			partyMembers,
+			and(eq(partyMembers.partyId, parties.id), eq(partyMembers.userId, userId)),
+		)
+		.where(
+			and(
+				or(eq(parties.hostId, userId), isNotNull(partyMembers.userId)),
+				lt(parties.endsAt, sql`now()`),
+				isNotNull(parties.facilityId),
+			),
+		);
+	if (finished.length === 0) return;
+	await db
+		.insert(visits)
+		.values(
+			finished.map((party) => {
+				const companions = Math.max(0, party.memberCount - 1);
+				return {
+					userId,
+					partyId: party.id,
+					facilityId: party.facilityId as string,
+					visitedOn: kstDate(party.startsAt),
+					note: companions > 0 ? `${party.title} · ${companions}명과 함께` : party.title,
+					companionCount: companions,
+				};
+			}),
+		)
+		.onConflictDoNothing();
+}
 
 export const recordRouter = {
 	overview: authed.record.overview.handler(async ({ context }) => {
+		await recordFinishedParties(context.db, context.userId);
 		const [visitRows, reviewRows] = await Promise.all([
 			context.db
 				.select({

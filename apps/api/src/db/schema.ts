@@ -155,19 +155,25 @@ export const postLikes = pgTable(
 	(t) => [primaryKey({ columns: [t.postId, t.userId] })],
 ).enableRLS();
 
-/** 내가 다녀온 시설. */
-export const visits = pgTable("visits", {
-	id: id(),
-	userId: uuid("user_id")
-		.notNull()
-		.references(() => profiles.id, { onDelete: "cascade" }),
-	facilityId: text("facility_id")
-		.notNull()
-		.references(() => facilities.id),
-	visitedOn: date("visited_on", { mode: "string" }).notNull(),
-	note: text("note").notNull(),
-	companionCount: integer("companion_count").notNull().default(0),
-}).enableRLS();
+/** 내가 다녀온 시설. 모임이 끝나면 모임장과 참여자에게 자동으로 생깁니다(`party_id`). */
+export const visits = pgTable(
+	"visits",
+	{
+		id: id(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		/** 이 기록을 만든 모임. 모임이 지워져도 기록은 남습니다. */
+		partyId: text("party_id").references(() => parties.id, { onDelete: "set null" }),
+		facilityId: text("facility_id")
+			.notNull()
+			.references(() => facilities.id),
+		visitedOn: date("visited_on", { mode: "string" }).notNull(),
+		note: text("note").notNull(),
+		companionCount: integer("companion_count").notNull().default(0),
+	},
+	(t) => [unique().on(t.userId, t.partyId)],
+).enableRLS();
 
 export const reviews = pgTable("reviews", {
 	id: id(),
