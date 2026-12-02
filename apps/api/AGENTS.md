@@ -28,6 +28,7 @@ scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입 (실제
 scripts/import-facilities.ts  공공시설 엑셀 → facilities 적재
 scripts/lib/facility-rows.ts  원본 행 정리·목적 분류(순수 함수, 테스트 있음)
 data/                공공데이터 원본 엑셀 (data.go.kr 15013117)
+src/attendance.ts    출석(노쇼 확정 규칙)과 공개 기록(출석, 시설 수, 받은 칭찬)
 src/geo.ts           거리 계산 SQL, "도보 N분" 같은 표시 규칙
 test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
@@ -82,8 +83,16 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 **기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
 별점 1~5와 한 줄 글이고, 방문 기록에 있는 시설에만 남길 수 있습니다(아니면
 `NOT_VISITED`, 403). `record.createReview`는 확인 전에 끝난 모임을 먼저 방문 기록으로 옮깁니다.
-혼자 연 모임(인원 1명)은 방문 기록이 되지 않고, 믿음 지수는 후기를 시설당 한 번만 셉니다
-(혼자서 지수를 올리지 못하게).
+혼자 연 모임(인원 1명)은 방문 기록이 되지 않습니다.
+
+**출석과 평가:** 모임이 끝나고 7일 안에 함께한 사람(모임장·확정된 참여자)끼리
+`feedback.submit`으로 칭찬(`praises`), 아쉬운 점(`concerns`, 누구에게도 보여주지 않음),
+"안 왔어요"(`no_show`)를 남깁니다(`party_feedback`, 보낸 사람 → 받은 사람마다 한 행).
+노쇼는 모임장 1명 또는 참여자 2명이 표시하면 확정되고, 그 모임은 결석이 되며 방문
+기록(도장)이 지워지고 다시 생기지 않습니다. 출석 = 끝난 함께한 모임(인원 2명 이상) 중
+결석이 아닌 수 / 전체(`src/attendance.ts`). 기록 탭(`record.overview`)은 출석, 시설별 도장
+(`stamps`), 받은 칭찬을 주고, 모임장은 신청을 볼 때 손님의 같은 기록(`chat.room`의
+`guestRecord`)을, 모임 상세는 참여자마다 출석을 봅니다.
 
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면

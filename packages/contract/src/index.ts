@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { chatContract } from "./chat";
 import { facilityContract } from "./facility";
+import { feedbackContract } from "./feedback";
 import { partyContract } from "./party";
 
 export { categoryFromText, SPORT_RULES, sportFromText } from "./party-guess";
@@ -27,6 +28,7 @@ export const contract = {
 	post: postContract,
 	record: recordContract,
 	chat: chatContract,
+	feedback: feedbackContract,
 };
 
 export type Contract = typeof contract;
@@ -50,6 +52,17 @@ export {
 	MAX_CHAT_IMAGE_BYTES,
 } from "./chat";
 export { type Facility, type FacilitySort, facilitySchema, facilitySortSchema } from "./facility";
+export {
+	type Attendance,
+	type Concern,
+	concernSchema,
+	FEEDBACK_DAYS,
+	type FeedbackTarget,
+	feedbackSubmitInputSchema,
+	type Praise,
+	type PublicRecord,
+	praiseSchema,
+} from "./feedback";
 export {
 	type JoinMode,
 	joinModeSchema,

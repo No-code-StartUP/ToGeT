@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, isNotNull, lt, or, sql } from "drizzle-orm";
+import { noShowPartyIds, publicRecord } from "../attendance";
 import { type Db, schema } from "../db";
 import { authed } from "../orpc";
 
@@ -35,11 +36,18 @@ async function recordFinishedParties(db: Db, userId: string) {
 				gte(parties.memberCount, 2),
 			),
 		);
-	if (finished.length === 0) return;
+	// 노쇼가 확정된 모임은 다녀온 기록(도장)이 되지 않습니다.
+	const noShows = await noShowPartyIds(
+		db,
+		userId,
+		finished.map((p) => p.id),
+	);
+	const attended = finished.filter((p) => !noShows.has(p.id));
+	if (attended.length === 0) return;
 	await db
 		.insert(visits)
 		.values(
-			finished.map((party) => {
+			attended.map((party) => {
 				const companions = Math.max(0, party.memberCount - 1);
 				return {
 					userId,
@@ -54,10 +62,27 @@ async function recordFinishedParties(db: Db, userId: string) {
 		.onConflictDoNothing();
 }
 
+/** 시설마다 다녀온 횟수(도장). 많이 간 순서, 같으면 최근에 간 순서. */
+function stampsOf(rows: { facilityId: string; facilityName: string; visitedOn: string }[]) {
+	const stamps = new Map<
+		string,
+		{ facilityId: string; facilityName: string; count: number; last: string }
+	>();
+	for (const row of rows) {
+		const stamp = stamps.get(row.facilityId) ?? { ...row, count: 0, last: row.visitedOn };
+		stamp.count += 1;
+		if (row.visitedOn > stamp.last) stamp.last = row.visitedOn;
+		stamps.set(row.facilityId, stamp);
+	}
+	return [...stamps.values()]
+		.sort((a, b) => b.count - a.count || b.last.localeCompare(a.last))
+		.map(({ facilityId, facilityName, count }) => ({ facilityId, facilityName, count }));
+}
+
 export const recordRouter = {
 	overview: authed.record.overview.handler(async ({ context }) => {
 		await recordFinishedParties(context.db, context.userId);
-		const [visitRows, reviewRows] = await Promise.all([
+		const [visitRows, reviewRows, mine] = await Promise.all([
 			context.db
 				.select({
 					id: visits.id,
@@ -75,14 +100,16 @@ export const recordRouter = {
 				.select({ facilityId: reviews.facilityId })
 				.from(reviews)
 				.where(eq(reviews.userId, context.userId)),
+			publicRecord(context.db, context.userId),
 		]);
 
 		const reviewed = new Set(reviewRows.map((r) => r.facilityId));
 		const target = visitRows.findLast((v) => !reviewed.has(v.facilityId));
 
 		return {
-			// 후기는 시설당 한 번만 셉니다(같은 곳에 여러 번 써서 올리지 못하게).
-			trustScore: Math.min(10, visitRows.length + reviewed.size),
+			attendance: mine.attendance,
+			stamps: stampsOf(visitRows),
+			praises: mine.praises,
 			neighborCount: visitRows.reduce((sum, v) => sum + v.companionCount, 0),
 			facilityCount: new Set(visitRows.map((v) => v.facilityId)).size,
 			reviewTarget: target

@@ -1,5 +1,15 @@
 import type { ActivityComponentType } from "@stackflow/react";
-import { type RecordOverview, useRecordOverviewQuery, VisitRow } from "@/entities/record";
+import { useFlow } from "@stackflow/react";
+import {
+	attendanceCount,
+	attendanceRate,
+	PraiseList,
+	type RecordOverview,
+	StampBoard,
+	usePendingFeedbackQuery,
+	useRecordOverviewQuery,
+	VisitRow,
+} from "@/entities/record";
 import { useMeQuery } from "@/entities/session";
 import { SignOutButton } from "@/features/auth/sign-out";
 import { ReviewForm } from "@/features/record/review";
@@ -42,10 +52,13 @@ export const RecordsPage: ActivityComponentType<"RecordsPage"> = () => {
 };
 
 function RecordContent({ overview }: { overview: RecordOverview }) {
+	const count = attendanceCount(overview.attendance);
+	const rate = attendanceRate(overview.attendance);
 	const stats = [
-		{ value: `${overview.trustScore}/10`, label: "믿음 지수" },
+		// 3번 넘게 함께했으면 출석률, 그 전에는 횟수만.
+		{ value: rate ?? count ?? "-", label: rate && count ? `출석 ${count}` : "출석" },
 		{ value: `${overview.neighborCount}명`, label: "함께한 이웃" },
-		{ value: `${overview.facilityCount}곳`, label: "다녀온 시설" },
+		{ value: `${overview.stamps.length}곳`, label: "도장 찍은 시설" },
 	];
 
 	return (
@@ -61,12 +74,32 @@ function RecordContent({ overview }: { overview: RecordOverview }) {
 				))}
 			</dl>
 
+			<FeedbackPrompt />
+
 			{overview.reviewTarget && (
 				<ReviewForm
 					key={overview.reviewTarget.facilityId}
 					facilityId={overview.reviewTarget.facilityId}
 					facilityName={overview.reviewTarget.facilityName}
 				/>
+			)}
+
+			{overview.stamps.length > 0 && (
+				<section className="flex flex-col gap-3" aria-labelledby="stamps-title">
+					<h2 id="stamps-title" className="text-lg leading-[25px] font-bold">
+						내 동네 도장판
+					</h2>
+					<StampBoard stamps={overview.stamps} />
+				</section>
+			)}
+
+			{overview.praises.length > 0 && (
+				<section className="flex flex-col gap-3" aria-labelledby="praises-title">
+					<h2 id="praises-title" className="text-lg leading-[25px] font-bold">
+						이웃에게 받은 칭찬 도장
+					</h2>
+					<PraiseList praises={overview.praises} />
+				</section>
 			)}
 
 			<section className="flex flex-col gap-3" aria-labelledby="visits-title">
@@ -82,5 +115,27 @@ function RecordContent({ overview }: { overview: RecordOverview }) {
 				)}
 			</section>
 		</>
+	);
+}
+
+/** 끝난 모임이 있으면 함께한 이웃 평가로 안내합니다. */
+function FeedbackPrompt() {
+	const { push } = useFlow();
+	const { data } = usePendingFeedbackQuery();
+	const [first] = data ?? [];
+	if (!first) return null;
+	return (
+		<section className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5">
+			<p className="min-w-0 text-[13px] leading-[18px]">
+				<b className="font-bold">{first.party.title}</b> 모임은 어땠나요?
+			</p>
+			<button
+				type="button"
+				onClick={() => push("PartyFeedbackPage", { partyId: first.party.id })}
+				className="shrink-0 rounded-lg bg-primary px-2.5 py-[5px] text-xs leading-[17px] font-medium text-primary-foreground"
+			>
+				평가하기
+			</button>
+		</section>
 	);
 }

@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { facilitySchema } from "./facility";
+import { attendanceSchema } from "./feedback";
 import { partyCategorySchema } from "./party-category";
 
 export {
@@ -80,7 +81,14 @@ export const partyDetailSchema = z.object({
 	party: partySchema,
 	facility: facilitySchema.nullable(),
 	/** 모임장이 맨 앞. */
-	members: z.array(z.object({ id: z.string(), nickname: z.string(), isHost: z.boolean() })),
+	members: z.array(
+		z.object({
+			id: z.string(),
+			nickname: z.string(),
+			isHost: z.boolean(),
+			attendance: attendanceSchema,
+		}),
+	),
 	/**
 	 * host: 내가 연 모임, member: 참여 중, pending: 신청하고 확정을 기다리는 중,
 	 * rejected: 모임장이 신청을 거절함, none: 아직 참여 안 함

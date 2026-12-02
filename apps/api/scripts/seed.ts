@@ -207,6 +207,19 @@ const partyRows: (typeof schema.parties.$inferInsert)[] = [
 		createdAt: minutesAgo(180),
 	},
 	{
+		// 그저께 끝난 모임. 데모 계정이 출석했고, 아직 함께한 이웃 평가를 남기지 않았습니다.
+		id: "seed-past-badminton",
+		title: "퇴근 후 배드민턴 한 게임",
+		category: "sports",
+		hostId: host("주말랠리"),
+		...badminton,
+		description: "가볍게 복식 두세 게임 했어요.",
+		startsAt: kst(-2, 19),
+		endsAt: kst(-2, 21),
+		capacity: 4,
+		tags: [],
+	},
+	{
 		id: "seed-pingpong",
 		title: "탁구칠 수 있는 분 모읍니다",
 		category: "sports",
@@ -379,6 +392,7 @@ await upsert(schema.parties, parties);
 // 참여자. 모임의 memberCount(모임장 포함)와 맞도록 넣습니다. 데모 계정은 배드민턴 모임 참여 중.
 const members: Record<string, string[]> = {
 	"seed-badminton": [meId],
+	"seed-past-badminton": [meId, host("동네산책")],
 	"seed-toeic": [host("공부하는이웃")],
 	"seed-book": [host("동네산책"), host("공부하는이웃")],
 	"seed-futsal": ["주말랠리", "토익D-30", "동네기타", "책읽는밤", "동네산책"].map(host),
@@ -402,6 +416,24 @@ await upsert(schema.posts, posts);
 await upsert(schema.visits, visits);
 await upsert(schema.reviews, reviews);
 await upsert(schema.chatRooms, [room, requestRoom]);
+// 지난 배드민턴에서 데모 계정이 받은 칭찬 도장.
+await db
+	.delete(schema.partyFeedback)
+	.where(eq(schema.partyFeedback.partyId, "seed-past-badminton"));
+await db.insert(schema.partyFeedback).values([
+	{
+		partyId: "seed-past-badminton",
+		fromUserId: host("주말랠리"),
+		toUserId: meId,
+		praises: ["on_time", "kind"],
+	},
+	{
+		partyId: "seed-past-badminton",
+		fromUserId: host("동네산책"),
+		toUserId: meId,
+		praises: ["on_time", "beginner_friendly"],
+	},
+]);
 await db.delete(schema.partyRequests).where(eq(schema.partyRequests.partyId, "seed-pingpong"));
 await db.insert(schema.partyRequests).values({
 	partyId: "seed-pingpong",

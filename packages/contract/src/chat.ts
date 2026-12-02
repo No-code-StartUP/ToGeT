@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { publicRecordSchema } from "./feedback";
 import { partySchema } from "./party";
 
 export const chatMessageSchema = z.object({
@@ -35,6 +36,8 @@ export const chatRoomSchema = z.object({
 	/** 방의 손님(참여하려는 사람) id. 모임장이 신청을 확정·거절할 때 씁니다. */
 	guestId: z.string(),
 	guestStatus: guestStatusSchema,
+	/** 손님의 기록(출석, 받은 칭찬). 모임장에게만 주고, 손님 자신에게는 null. */
+	guestRecord: publicRecordSchema.nullable(),
 	/** 만날 곳. 모임장이거나 확정된 손님일 때만 있고, 그 외에는 null. */
 	meetingPoint: z.string().nullable(),
 	messages: z.array(chatMessageSchema),

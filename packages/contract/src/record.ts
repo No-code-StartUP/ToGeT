@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { attendanceSchema, praiseCountSchema } from "./feedback";
 
 /** 내가 다녀온 시설 한 번. */
 export const visitSchema = z.object({
@@ -33,8 +34,14 @@ export const reviewSchema = z.object({
 export type Review = z.infer<typeof reviewSchema>;
 
 export const recordOverviewSchema = z.object({
-	/** 지킨 약속(다녀온 횟수)과 남긴 흔적을 더한 값. 최대 10. */
-	trustScore: z.number().int().min(0).max(10),
+	/** 함께한 모임 중 나온 횟수 / 전체. */
+	attendance: attendanceSchema,
+	/** 출석해서 도장을 찍은 시설과 횟수. 많이 간 순서. */
+	stamps: z.array(
+		z.object({ facilityId: z.string(), facilityName: z.string(), count: z.number().int().min(1) }),
+	),
+	/** 이웃에게 받은 칭찬. 많은 순서. */
+	praises: z.array(praiseCountSchema),
 	neighborCount: z.number().int().min(0),
 	facilityCount: z.number().int().min(0),
 	/** 아직 흔적을 남기지 않은 가장 최근 시설. 모두 남겼으면 null. */

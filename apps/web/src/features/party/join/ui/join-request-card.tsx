@@ -1,4 +1,6 @@
+import type { PublicRecord } from "@app/contract";
 import type { ChatRoom } from "@/entities/chat";
+import { attendanceCount, attendanceRate, praiseLabels } from "@/entities/record";
 import { Button } from "@/shared/ui";
 import { useApproveRequest, useLeaveParty, useRejectRequest } from "../model/use-membership";
 
@@ -19,6 +21,7 @@ export function JoinRequestCard({ room }: { room: ChatRoom }) {
 				<h2 className="text-sm leading-[22px] font-bold">
 					{room.partnerName} 님이 참여를 신청했어요
 				</h2>
+				{room.guestRecord && <GuestRecord record={room.guestRecord} />}
 				<div className="flex gap-2">
 					<Button
 						type="button"
@@ -78,4 +81,51 @@ export function JoinRequestCard({ room }: { room: ChatRoom }) {
 	}
 
 	return null;
+}
+
+/** 모임장이 신청을 판단할 때 보는 신청자의 출석과 받은 칭찬. */
+function GuestRecord({ record }: { record: PublicRecord }) {
+	const count = attendanceCount(record.attendance);
+	if (!count) {
+		return (
+			<p className="rounded-xl bg-background p-3 text-[13px] leading-[18px] text-muted-foreground">
+				새 이웃 · 아직 출석 기록이 없어요
+			</p>
+		);
+	}
+	const rate = attendanceRate(record.attendance);
+	return (
+		<>
+			<dl className="grid grid-cols-2 gap-2">
+				<div className="rounded-xl bg-background p-3">
+					<dt className="text-[11px] leading-[15px] text-muted-foreground">출석</dt>
+					<dd className="text-lg leading-[25px] font-bold">
+						{count}
+						{rate && <span className="ml-1 text-xs font-medium text-muted-foreground">{rate}</span>}
+					</dd>
+				</div>
+				<div className="rounded-xl bg-background p-3">
+					<dt className="text-[11px] leading-[15px] text-muted-foreground">도장 찍은 시설</dt>
+					<dd className="text-lg leading-[25px] font-bold">{record.facilityCount}곳</dd>
+				</div>
+			</dl>
+			{record.praises.length > 0 && (
+				<div className="flex flex-col gap-1.5">
+					<span className="text-[11px] leading-[15px] font-medium text-muted-foreground">
+						받은 칭찬 도장
+					</span>
+					<ul className="flex flex-wrap gap-1.5">
+						{record.praises.slice(0, 3).map(({ praise, count: n }) => (
+							<li
+								key={praise}
+								className="rounded-lg bg-secondary px-2.5 py-[5px] text-xs leading-[17px]"
+							>
+								{praiseLabels[praise]} <b className="font-bold">{n}</b>
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+		</>
+	);
 }

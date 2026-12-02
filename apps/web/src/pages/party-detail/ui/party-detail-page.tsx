@@ -11,6 +11,7 @@ import {
 	partyCategoryLabels,
 	usePartyQuery,
 } from "@/entities/party";
+import { attendanceCount } from "@/entities/record";
 import { useOpenChat } from "@/features/chat/open";
 import { PartyMembershipBar } from "@/features/party/join";
 import { Badge, Skeleton } from "@/shared/ui";
@@ -116,7 +117,15 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 							>
 								{member.nickname.slice(0, 1)}
 							</span>
-							<span className="flex-1 text-sm leading-5">{member.nickname}</span>
+							<span className="flex-1 text-sm leading-5">
+								{member.nickname}
+								{attendanceCount(member.attendance) && (
+									<span className="text-xs leading-[17px] text-muted-foreground">
+										{" "}
+										· 출석 {attendanceCount(member.attendance)}
+									</span>
+								)}
+							</span>
 							{member.isHost && (
 								<span className="text-xs leading-[17px] font-bold text-brand">모임장</span>
 							)}

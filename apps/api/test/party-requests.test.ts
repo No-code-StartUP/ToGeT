@@ -102,7 +102,7 @@ describe("approval-based joining", () => {
 });
 
 describe("visit records can't be farmed", () => {
-	it("skips parties nobody else joined and counts reviews once per facility", async () => {
+	it("skips parties nobody else joined", async () => {
 		const past = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 		const base = {
 			hostId,
@@ -118,12 +118,8 @@ describe("visit records can't be farmed", () => {
 			{ ...base, id: "solo", memberCount: 1 },
 			{ ...base, id: "together", memberCount: 2 },
 		]);
-		const before = await clientAs(hostId).record.overview();
-		expect(before.visits.length).toBe(1);
-
-		for (const body of ["좋아요", "또 좋아요", "정말 좋아요"]) {
-			await clientAs(hostId).record.createReview({ facilityId: "court", rating: 5, body });
-		}
-		expect((await clientAs(hostId).record.overview()).trustScore).toBe(2);
+		const overview = await clientAs(hostId).record.overview();
+		expect(overview.visits.length).toBe(1);
+		expect(overview.attendance).toEqual({ attended: 1, total: 1 });
 	});
 });

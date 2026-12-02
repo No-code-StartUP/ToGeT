@@ -1,6 +1,7 @@
 import type { GuestStatus } from "@app/contract";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { publicRecord } from "../attendance";
 import { type Db, schema } from "../db";
 import { authed } from "../orpc";
 import type { ImageStorage } from "../storage";
@@ -90,6 +91,8 @@ async function roomView(
 		party: room.party,
 		guestId: room.guestId,
 		guestStatus: room.guestStatus,
+		// 모임장이 신청을 판단할 수 있게 손님의 기록을 보여줍니다.
+		guestRecord: room.myRole === "host" ? await publicRecord(db, room.guestId) : null,
 		meetingPoint: room.meetingPoint,
 		messages: messages.map((m) => toMessage(m, userId, urls)),
 	};

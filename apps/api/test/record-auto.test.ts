@@ -54,7 +54,11 @@ describe("visits from finished parties", () => {
 					note: "어제 배드민턴 · 2명과 함께",
 				}),
 			]);
-			expect(first).toMatchObject({ neighborCount: 2, facilityCount: 1, trustScore: 1 });
+			expect(first).toMatchObject({
+				neighborCount: 2,
+				facilityCount: 1,
+				attendance: { attended: 1, total: 1 },
+			});
 			const again = await clientAs(userId).record.overview();
 			expect(again.visits).toHaveLength(1);
 		}

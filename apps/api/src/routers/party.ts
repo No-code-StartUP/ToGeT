@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, getTableColumns, isNull, lte, or, sql } from "drizzle-orm";
+import { publicRecords } from "../attendance";
 import { type Db, schema } from "../db";
 import { distanceMetersSql, facilityLabel } from "../geo";
 import { authed } from "../orpc";
@@ -50,13 +51,20 @@ async function partyDetail(db: Db, userId: string, id: string) {
 				? "member"
 				: (request?.status ?? "none");
 	const meetingPoint = secret?.meetingPoint || null;
+	const records = await publicRecords(db, [party.hostId, ...members.map((m) => m.id)]);
+	const attendanceOf = (id: string) => records.get(id)?.attendance ?? { attended: 0, total: 0 };
 	const canSee = myRole === "host" || myRole === "member";
 	return {
 		party,
 		facility,
 		members: [
-			{ id: party.hostId, nickname: party.hostName, isHost: true },
-			...members.map((m) => ({ ...m, isHost: false })),
+			{
+				id: party.hostId,
+				nickname: party.hostName,
+				isHost: true,
+				attendance: attendanceOf(party.hostId),
+			},
+			...members.map((m) => ({ ...m, isHost: false, attendance: attendanceOf(m.id) })),
 		],
 		myRole,
 		isFull: party.memberCount >= party.capacity,
