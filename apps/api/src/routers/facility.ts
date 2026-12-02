@@ -6,6 +6,7 @@ import { describeFee } from "../facility-format";
 import { describeAccess, describeArea, distanceMetersSql, type Point } from "../geo";
 import { authed } from "../orpc";
 import { buildPrompt, parsePicks, picksResponseSchema } from "../recommend";
+import { sportFromText } from "../sport";
 import { myPlace } from "./profile";
 
 const { facilities: f } = schema;
@@ -119,12 +120,18 @@ export const facilityRouter = {
 	recommend: authed.facility.recommend.handler(async ({ context, input, errors }) => {
 		const place = await myPlace(context.db, context.userId);
 		const { query, distanceMeters } = selectFacilities(context.db, place);
+		// 종목을 안 골랐으면 글("탁구 칠 분…")에서 짐작해, 다른 종목 시설이 후보에 끼지 않게 합니다.
+		const sport =
+			input.sport ??
+			(input.category === "sports"
+				? (sportFromText(`${input.title} ${input.description}`) ?? undefined)
+				: undefined);
 		const candidates = (
 			await query
 				.where(
 					and(
 						eq(f.category, input.category),
-						input.sport ? eq(f.sport, input.sport) : undefined,
+						sport ? eq(f.sport, sport) : undefined,
 						input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,
 					),
 				)
@@ -136,7 +143,7 @@ export const facilityRouter = {
 		const prompt = buildPrompt(
 			{
 				categoryLabel: CATEGORY_LABELS[input.category],
-				sportLabel: input.sport ? SPORT_LABELS[input.sport] : undefined,
+				sportLabel: sport ? SPORT_LABELS[sport] : undefined,
 				title: input.title,
 				description: input.description,
 				capacity: input.capacity,

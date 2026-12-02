@@ -1,6 +1,7 @@
 // 전국공공시설개방정보표준데이터(data.go.kr 15013117)의 한 행을 facilities 행으로 바꿉니다.
 // 순수 함수만 둡니다. 파일 읽기와 DB 쓰기는 scripts/import-facilities.ts가 합니다.
 import type { PartyCategory, Sport } from "@app/contract";
+import { SPORT_RULES } from "../../src/sport";
 
 /** 원본 엑셀의 칸 이름 그대로. */
 export type RawFacilityRow = Record<
@@ -125,21 +126,6 @@ const RULES: [PartyCategory, RegExp][] = [
 	],
 	["gathering", /활동실|파티룸|사랑방|라운지|놀터|문화의집|어울림터|주민공유공간|문화교실/],
 	["outdoor", /캠핑|야영|공원|정원|광장|마당|숲|휴양림|잔디|물놀이|야외/],
-];
-
-/** 운동 종목. 위에서부터 처음 맞는 것. */
-const SPORT_RULES: [Sport, RegExp][] = [
-	["badminton", /배드민|배드맨/],
-	["soccer", /축구|풋살/],
-	["tennis", /테니스/],
-	["table_tennis", /탁구/],
-	["basketball", /농구/],
-	["baseball", /야구/],
-	["jokgu", /족구/],
-	["volleyball", /배구/],
-	["golf", /골프|게이트볼/],
-	["swimming", /수영/],
-	["indoor", /체육관|체육센터|헬스|피트니스|요가|필라테스|댄스|GX|에어로빅|체력단련|볼링|스쿼시/],
 ];
 
 const clean = (value: string | undefined) => {
