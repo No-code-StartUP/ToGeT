@@ -8,21 +8,28 @@ import { myPlace } from "./profile";
 /** 홈에서 "우리 동네" 모임으로 보는 거리. */
 const NEARBY_METERS = 20_000;
 
-const { facilities, parties, partyMembers, profiles } = schema;
+const { chatMessages, chatRooms, facilities, parties, partyMembers, partyRequests, profiles } =
+	schema;
 
-/** 모임 행에 모임장 닉네임을 붙여 계약의 `Party` 모양으로 고릅니다. */
+/**
+ * 모임 행에 모임장 닉네임을 붙여 계약의 `Party` 모양으로 고릅니다. 만날 곳은 모임장과
+ * 참여자에게만 보여야 해서 여기서는 빼고, 상세에서 따로 줍니다.
+ */
 export function selectParties(db: Db) {
+	const { meetingPoint: _, ...columns } = getTableColumns(parties);
 	return db
-		.select({ ...getTableColumns(parties), hostName: profiles.nickname })
+		.select({ ...columns, hostName: profiles.nickname })
 		.from(parties)
 		.innerJoin(profiles, eq(parties.hostId, profiles.id));
 }
+
+type MyRole = "host" | "member" | "pending" | "rejected" | "none";
 
 /** 모임 상세. 없으면 null. */
 async function partyDetail(db: Db, userId: string, id: string) {
 	const [party] = await selectParties(db).where(eq(parties.id, id));
 	if (!party) return null;
-	const [members, facility] = await Promise.all([
+	const [members, facility, [request], [secret]] = await Promise.all([
 		db
 			.select({ id: profiles.id, nickname: profiles.nickname })
 			.from(partyMembers)
@@ -30,9 +37,20 @@ async function partyDetail(db: Db, userId: string, id: string) {
 			.where(eq(partyMembers.partyId, id))
 			.orderBy(asc(partyMembers.joinedAt)),
 		party.facilityId ? findFacility(db, userId, party.facilityId) : null,
+		db
+			.select({ status: partyRequests.status })
+			.from(partyRequests)
+			.where(and(eq(partyRequests.partyId, id), eq(partyRequests.userId, userId))),
+		db.select({ meetingPoint: parties.meetingPoint }).from(parties).where(eq(parties.id, id)),
 	]);
-	const myRole: "host" | "member" | "none" =
-		party.hostId === userId ? "host" : members.some((m) => m.id === userId) ? "member" : "none";
+	const myRole: MyRole =
+		party.hostId === userId
+			? "host"
+			: members.some((m) => m.id === userId)
+				? "member"
+				: (request?.status ?? "none");
+	const meetingPoint = secret?.meetingPoint || null;
+	const canSee = myRole === "host" || myRole === "member";
 	return {
 		party,
 		facility,
@@ -42,11 +60,30 @@ async function partyDetail(db: Db, userId: string, id: string) {
 		],
 		myRole,
 		isFull: party.memberCount >= party.capacity,
+		meetingPoint: canSee ? meetingPoint : null,
+		meetingPointLocked: !canSee && meetingPoint !== null,
 	};
 }
 
+/** 모임장과 손님의 대화방(없으면 만듦). */
+export async function ensureChatRoom(db: Db, partyId: string, guestId: string) {
+	await db.insert(chatRooms).values({ partyId, guestId }).onConflictDoNothing();
+	const [room] = await db
+		.select({ id: chatRooms.id })
+		.from(chatRooms)
+		.where(and(eq(chatRooms.partyId, partyId), eq(chatRooms.guestId, guestId)));
+	if (!room) throw new Error("Chat room was not created");
+	return room.id;
+}
+
+/** 확정·거절을 대화방에 남깁니다(신청할 때 방이 생기므로 보통 있음). */
+async function noteInRoom(db: Db, partyId: string, guestId: string, hostId: string, body: string) {
+	const roomId = await ensureChatRoom(db, partyId, guestId);
+	await db.insert(chatMessages).values({ roomId, senderId: hostId, body });
+}
+
 export const partyRouter = {
-	/** 내 장소에서 가까운(시설이 20km 안) 모임만, 새로 올라온 순서로. */
+	/** 내 장소에서 가까운(시설이 20km 안) 모임만. 정렬은 `sort`. */
 	list: authed.party.list.handler(async ({ context, input }) => {
 		const place = await myPlace(context.db, context.userId);
 		const distance = distanceMetersSql(facilities.lat, facilities.lng, place);
@@ -80,13 +117,14 @@ export const partyRouter = {
 
 	join: authed.party.join.handler(async ({ context, input, errors }) => {
 		const { db, userId } = context;
-		await db.transaction(async (tx) => {
+		const requested = await db.transaction(async (tx) => {
 			// 모임 행을 잠가서 마지막 자리를 두 사람이 동시에 가져가지 못하게 합니다.
 			const [party] = await tx
 				.select({
 					hostId: parties.hostId,
 					memberCount: parties.memberCount,
 					capacity: parties.capacity,
+					joinMode: parties.joinMode,
 				})
 				.from(parties)
 				.where(eq(parties.id, input.id))
@@ -97,14 +135,102 @@ export const partyRouter = {
 				.select({ userId: partyMembers.userId })
 				.from(partyMembers)
 				.where(and(eq(partyMembers.partyId, input.id), eq(partyMembers.userId, userId)));
-			if (already) return;
+			if (already) return false;
+
+			if (party.joinMode === "approval") {
+				const [request] = await tx
+					.select({ status: partyRequests.status })
+					.from(partyRequests)
+					.where(and(eq(partyRequests.partyId, input.id), eq(partyRequests.userId, userId)));
+				if (request?.status === "rejected") throw errors.REJECTED();
+				if (request) return false;
+				if (party.memberCount >= party.capacity) throw errors.FULL();
+				await tx
+					.insert(partyRequests)
+					.values({ partyId: input.id, userId, message: input.message });
+				return true;
+			}
+
 			if (party.memberCount >= party.capacity) throw errors.FULL();
 			await tx.insert(partyMembers).values({ partyId: input.id, userId });
 			await tx
 				.update(parties)
 				.set({ memberCount: sql`${parties.memberCount} + 1` })
 				.where(eq(parties.id, input.id));
+			return false;
 		});
+		// 신청하면 모임장과 대화방이 열리고, 한마디가 있으면 첫 메시지로 갑니다.
+		if (requested) {
+			const roomId = await ensureChatRoom(db, input.id, userId);
+			if (input.message) {
+				await db.insert(chatMessages).values({ roomId, senderId: userId, body: input.message });
+			}
+		}
+		const detail = await partyDetail(db, userId, input.id);
+		if (!detail) throw errors.NOT_FOUND();
+		return detail;
+	}),
+
+	approve: authed.party.approve.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		const hostId = await db.transaction(async (tx) => {
+			const [party] = await tx
+				.select({
+					hostId: parties.hostId,
+					memberCount: parties.memberCount,
+					capacity: parties.capacity,
+				})
+				.from(parties)
+				.where(eq(parties.id, input.id))
+				.for("update");
+			if (!party) throw errors.NOT_FOUND();
+			if (party.hostId !== userId) throw errors.NOT_HOST();
+			const removed = await tx
+				.delete(partyRequests)
+				.where(
+					and(
+						eq(partyRequests.partyId, input.id),
+						eq(partyRequests.userId, input.userId),
+						eq(partyRequests.status, "pending"),
+					),
+				)
+				.returning({ userId: partyRequests.userId });
+			if (removed.length === 0) throw errors.NOT_FOUND();
+			if (party.memberCount >= party.capacity) throw errors.FULL();
+			await tx.insert(partyMembers).values({ partyId: input.id, userId: input.userId });
+			await tx
+				.update(parties)
+				.set({ memberCount: sql`${parties.memberCount} + 1` })
+				.where(eq(parties.id, input.id));
+			return party.hostId;
+		});
+		await noteInRoom(db, input.id, input.userId, hostId, "참여를 확정했어요");
+		const detail = await partyDetail(db, userId, input.id);
+		if (!detail) throw errors.NOT_FOUND();
+		return detail;
+	}),
+
+	reject: authed.party.reject.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		const [party] = await db
+			.select({ hostId: parties.hostId })
+			.from(parties)
+			.where(eq(parties.id, input.id));
+		if (!party) throw errors.NOT_FOUND();
+		if (party.hostId !== userId) throw errors.NOT_HOST();
+		const updated = await db
+			.update(partyRequests)
+			.set({ status: "rejected" })
+			.where(
+				and(
+					eq(partyRequests.partyId, input.id),
+					eq(partyRequests.userId, input.userId),
+					eq(partyRequests.status, "pending"),
+				),
+			)
+			.returning({ userId: partyRequests.userId });
+		if (updated.length === 0) throw errors.NOT_FOUND();
+		await noteInRoom(db, input.id, input.userId, userId, "이번 모임은 함께하기 어려워요");
 		const detail = await partyDetail(db, userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();
 		return detail;
@@ -120,6 +246,16 @@ export const partyRouter = {
 				.for("update");
 			if (!party) throw errors.NOT_FOUND();
 			if (party.hostId === userId) throw errors.OWN_PARTY();
+			// 신청 중이면 신청을 거둡니다(거절된 기록은 남김).
+			await tx
+				.delete(partyRequests)
+				.where(
+					and(
+						eq(partyRequests.partyId, input.id),
+						eq(partyRequests.userId, userId),
+						eq(partyRequests.status, "pending"),
+					),
+				);
 			const removed = await tx
 				.delete(partyMembers)
 				.where(and(eq(partyMembers.partyId, input.id), eq(partyMembers.userId, userId)))
@@ -144,7 +280,13 @@ export const partyRouter = {
 
 		const [inserted] = await context.db
 			.insert(parties)
-			.values({ ...input, hostId: context.userId, place: facilityLabel(facility), memberCount: 1 })
+			.values({
+				...input,
+				meetingPoint: input.meetingPoint || null,
+				hostId: context.userId,
+				place: facilityLabel(facility),
+				memberCount: 1,
+			})
 			.returning({ id: parties.id });
 		if (!inserted) throw new Error("Insert returned no row");
 		const [party] = await selectParties(context.db).where(eq(parties.id, inserted.id));

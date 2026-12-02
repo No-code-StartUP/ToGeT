@@ -113,6 +113,13 @@
       "when": 1796195612134,
       "tag": "0015_indexes_checks_review_rating",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796215933401,
+      "tag": "0016_party_requests_meeting_point",
+      "breakpoints": true
     }
   ]
 }

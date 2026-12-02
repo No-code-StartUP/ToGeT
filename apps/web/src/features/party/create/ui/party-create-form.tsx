@@ -67,6 +67,8 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 			facilityId: "",
 			capacity: 4,
 			tags: [],
+			joinMode: "approval" as const,
+			meetingPoint: "",
 			...defaultSchedule(),
 		},
 	});
@@ -352,6 +354,50 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 						{...register("description")}
 					/>
 				</Field>
+
+				<Field label="참여 방식">
+					<Controller
+						control={control}
+						name="joinMode"
+						render={({ field }) => (
+							<fieldset className="flex flex-col gap-2">
+								<legend className="sr-only">참여 방식</legend>
+								{joinModes.map(({ value, label, hint }) => (
+									<label
+										key={value}
+										className="flex cursor-pointer flex-col gap-0.5 rounded-xl border border-transparent bg-card p-[13px] transition-colors has-checked:border-brand has-focus-visible:ring-2 has-focus-visible:ring-ring/50"
+									>
+										<input
+											type="radio"
+											name={`${ids}-join-mode`}
+											value={value}
+											checked={field.value === value}
+											onChange={() => field.onChange(value)}
+											className="sr-only"
+										/>
+										<span className="text-sm leading-5 font-bold">{label}</span>
+										<span className="text-xs leading-[17px] text-muted-foreground">{hint}</span>
+									</label>
+								))}
+							</fieldset>
+						)}
+					/>
+				</Field>
+
+				<Field
+					label="만날 곳"
+					htmlFor={`${ids}-meeting-point`}
+					hint="참여가 확정된 이웃에게만 보여요."
+					error={errors.meetingPoint?.message}
+				>
+					<input
+						id={`${ids}-meeting-point`}
+						placeholder="정문 앞 벤치"
+						aria-invalid={!!errors.meetingPoint}
+						className={fieldInputClass}
+						{...register("meetingPoint")}
+					/>
+				</Field>
 			</div>
 
 			<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
@@ -362,6 +408,11 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 		</form>
 	);
 }
+
+const joinModes = [
+	{ value: "approval", label: "승인 후 참여", hint: "신청을 받고 내가 확정해요." },
+	{ value: "instant", label: "바로 참여", hint: "자리가 남아 있으면 누구나 바로 들어와요." },
+] as const;
 
 const secondaryButtonClass =
 	"flex h-[41px] flex-1 items-center justify-center gap-0.5 rounded-lg bg-card text-[13px] leading-[19px] font-medium transition-colors hover:bg-card/70";

@@ -38,8 +38,6 @@ export {
 	signUpInputSchema,
 } from "./auth";
 export {
-	appointmentInputSchema,
-	appointmentSchema,
 	type ChatMessage,
 	type ChatRoom,
 	type ChatRoomSummary,
@@ -47,10 +45,14 @@ export {
 	chatMessageSchema,
 	chatRoomSchema,
 	chatSendInputSchema,
+	type GuestStatus,
+	guestStatusSchema,
 	MAX_CHAT_IMAGE_BYTES,
 } from "./chat";
 export { type Facility, type FacilitySort, facilitySchema, facilitySortSchema } from "./facility";
 export {
+	type JoinMode,
+	joinModeSchema,
 	type Party,
 	type PartyCategory,
 	type PartyCreateInput,
@@ -58,6 +60,7 @@ export {
 	type PartySort,
 	partyCategorySchema,
 	partyCreateInputSchema,
+	partyJoinInputSchema,
 	partySchema,
 	partySortSchema,
 	type Sport,

@@ -60,6 +60,15 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 넣습니다. Gemini가 실패하거나 형식이 틀리면 `AI_UNAVAILABLE`(503)이고, 웹은 거리순 추천을
 그대로 씁니다. AI 클라이언트는 `AppDeps.ai`로 주입하고 테스트는 `fakeAi`를 씁니다.
 
+**참여 방식:** 모임은 `join_mode`가 `instant`(자리가 있으면 바로 참여)이거나
+`approval`(기본값)입니다. 승인제에서 `party.join`은 `party_requests`에 신청을 만들고(정원을
+차지하지 않음) 모임장과 대화방을 열어 한마디를 첫 메시지로 보냅니다. 모임장이
+`party.approve`하면 신청을 지우고 `party_members`로 옮기며(모임 행을 잠가 정원 초과를 막음),
+`party.reject`하면 `rejected`로 남아 다시 신청할 수 없습니다(`REJECTED`). `party.leave`는
+신청 중이면 신청을 거둡니다. 만날 곳(`parties.meeting_point`)은 모임장과 확정된 참여자에게만
+줍니다. 그래서 `selectParties`(목록)는 이 칸을 고르지 않고, 상세(`partyDetail`)와 대화방
+(`loadRoom`)이 역할을 보고 줍니다. 모임은 이미 시작한 시간으로 열 수 없습니다(계약의 refine).
+
 **채팅:** 대화방은 모임 하나 × 참여하려는 사람 하나(`chat_rooms`)이고, 방에 속한 두 사람
 (그 사람과 모임장)만 볼 수 있습니다(`loadRoom`). 실시간은 Supabase Realtime의
 `postgres_changes`로, 웹이 "새 메시지 있음" 신호만 받고 내용은 API로 다시 읽습니다.
@@ -73,6 +82,8 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 **기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
 별점 1~5와 한 줄 글이고, 방문 기록에 있는 시설에만 남길 수 있습니다(아니면
 `NOT_VISITED`, 403). `record.createReview`는 확인 전에 끝난 모임을 먼저 방문 기록으로 옮깁니다.
+혼자 연 모임(인원 1명)은 방문 기록이 되지 않고, 믿음 지수는 후기를 시설당 한 번만 셉니다
+(혼자서 지수를 올리지 못하게).
 
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면

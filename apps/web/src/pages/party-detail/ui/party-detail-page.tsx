@@ -57,7 +57,7 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 };
 
 function PartyBody({ detail }: { detail: PartyDetail }) {
-	const { party, members, facility, isFull } = detail;
+	const { party, members, facility, isFull, meetingPoint, meetingPointLocked } = detail;
 	return (
 		<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
@@ -91,6 +91,20 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 					</ul>
 				)}
 			</article>
+
+			{(meetingPoint || meetingPointLocked) && (
+				<Section title="만날 곳">
+					<p
+						className={
+							meetingPoint
+								? "rounded-2xl bg-card p-4 text-sm leading-5 font-medium"
+								: "rounded-2xl bg-card p-4 text-sm leading-5 text-muted-foreground"
+						}
+					>
+						{meetingPoint ?? "참여가 확정되면 보여요"}
+					</p>
+				</Section>
+			)}
 
 			<Section title={`함께하는 이웃 ${members.length}명`}>
 				<ul className="flex flex-col gap-2 rounded-2xl bg-card p-4">

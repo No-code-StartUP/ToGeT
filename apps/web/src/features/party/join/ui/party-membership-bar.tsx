@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { PartyDetail } from "@/entities/party";
 import { Button } from "@/shared/ui";
 import { useJoinParty, useLeaveParty } from "../model/use-membership";
+import { JoinRequestDialog } from "./join-request-dialog";
 
 type PartyMembershipBarProps = {
 	detail: PartyDetail;
@@ -11,7 +12,13 @@ type PartyMembershipBarProps = {
 	hostSlot?: ReactNode;
 };
 
-/** 모임 상세 아래쪽 행동 영역. 내 역할(참여 전/참여 중/모임장)에 따라 버튼이 바뀝니다. */
+const textButtonClass =
+	"self-center text-[13px] leading-[18px] text-muted-foreground disabled:opacity-50";
+
+/**
+ * 모임 상세 아래쪽 행동 영역. 내 역할(참여 전/신청 중/참여 중/모임장)과 참여 방식
+ * (바로 참여/승인 후 참여)에 따라 버튼이 바뀝니다.
+ */
 export function PartyMembershipBar({ detail, onChat, hostSlot }: PartyMembershipBarProps) {
 	const join = useJoinParty();
 	const leave = useLeaveParty();
@@ -27,9 +34,14 @@ export function PartyMembershipBar({ detail, onChat, hostSlot }: PartyMembership
 		);
 	}
 
-	if (detail.myRole === "member") {
+	if (detail.myRole === "member" || detail.myRole === "pending") {
 		return (
 			<div className="flex flex-col gap-2">
+				{detail.myRole === "pending" && (
+					<p className="text-center text-[13px] leading-[18px] text-muted-foreground">
+						모임장 확인을 기다리는 중이에요
+					</p>
+				)}
 				<Button type="button" variant="brand" size="cta" onClick={onChat}>
 					모임장과 대화하기
 				</Button>
@@ -37,13 +49,25 @@ export function PartyMembershipBar({ detail, onChat, hostSlot }: PartyMembership
 					type="button"
 					disabled={leave.isPending}
 					onClick={() => leave.mutate({ id })}
-					className="self-center text-[13px] leading-[18px] text-muted-foreground disabled:opacity-50"
+					className={textButtonClass}
 				>
-					참여 취소
+					{detail.myRole === "pending" ? "신청 취소" : "참여 취소"}
 				</button>
 			</div>
 		);
 	}
+
+	const closed = detail.isFull || detail.myRole === "rejected";
+	const label =
+		detail.myRole === "rejected"
+			? "이번 모임은 함께하기 어려워요"
+			: detail.isFull
+				? "모집 마감"
+				: detail.party.joinMode === "approval"
+					? "참여 신청하기"
+					: join.isPending
+						? "참여하는 중…"
+						: "참여하기";
 
 	return (
 		<div className="flex gap-2">
@@ -56,15 +80,19 @@ export function PartyMembershipBar({ detail, onChat, hostSlot }: PartyMembership
 			>
 				문의하기
 			</Button>
-			<Button
-				type="button"
-				variant="brand"
-				size="cta"
-				disabled={detail.isFull || join.isPending}
-				onClick={() => join.mutate({ id })}
-			>
-				{detail.isFull ? "모집 마감" : join.isPending ? "참여하는 중…" : "참여하기"}
-			</Button>
+			{detail.party.joinMode === "approval" && !closed ? (
+				<JoinRequestDialog partyId={id}>{label}</JoinRequestDialog>
+			) : (
+				<Button
+					type="button"
+					variant="brand"
+					size="cta"
+					disabled={closed || join.isPending}
+					onClick={() => join.mutate({ id })}
+				>
+					{label}
+				</Button>
+			)}
 		</div>
 	);
 }

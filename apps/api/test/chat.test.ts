@@ -45,7 +45,8 @@ describe("chat API", () => {
 			partnerName: "주말랠리",
 			partnerIntro: "같이 배드민턴 쳐요 모임장",
 			party: { id: "party", hostId },
-			appointment: null,
+			guestStatus: "none",
+			meetingPoint: null,
 		});
 		expect(await clientAs(hostId).chat.room({ roomId })).toMatchObject({
 			myRole: "host",
@@ -84,24 +85,6 @@ describe("chat API", () => {
 			["주말랠리", "partner"],
 		]);
 		expect(await clientAs(strangerId).chat.rooms({})).toEqual([]);
-	});
-
-	it("lets only the host set the appointment, and posts a notice", async () => {
-		const at = "2026-12-03T10:00:00.000Z";
-		const [notHost] = await safe(
-			clientAs(guestId).chat.setAppointment({ roomId, at, spot: "체육관 입구" }),
-		);
-		expect(isDefinedError(notHost) && notHost.code).toBe("NOT_HOST");
-
-		const room = await clientAs(hostId).chat.setAppointment({ roomId, at, spot: "체육관 입구" });
-		expect(room.appointment).toEqual({ at, spot: "체육관 입구" });
-		expect(room.messages.at(-1)?.body).toBe(
-			"약속을 정했어요 · 12월 3일 (목) 오후 7:00 · 체육관 입구",
-		);
-		expect((await clientAs(guestId).chat.room({ roomId })).appointment).toEqual({
-			at,
-			spot: "체육관 입구",
-		});
 	});
 
 	it("sends photos to private storage and shows them with a signed URL", async () => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lt, or, sql } from "drizzle-orm";
 import { type Db, schema } from "../db";
 import { authed } from "../orpc";
 
@@ -31,6 +31,8 @@ async function recordFinishedParties(db: Db, userId: string) {
 				or(eq(parties.hostId, userId), isNotNull(partyMembers.userId)),
 				lt(parties.endsAt, sql`now()`),
 				isNotNull(parties.facilityId),
+				// 혼자 연 모임(아무도 확정되지 않음)은 다녀온 기록으로 세지 않습니다.
+				gte(parties.memberCount, 2),
 			),
 		);
 	if (finished.length === 0) return;
@@ -79,7 +81,8 @@ export const recordRouter = {
 		const target = visitRows.findLast((v) => !reviewed.has(v.facilityId));
 
 		return {
-			trustScore: Math.min(10, visitRows.length + reviewRows.length),
+			// 후기는 시설당 한 번만 셉니다(같은 곳에 여러 번 써서 올리지 못하게).
+			trustScore: Math.min(10, visitRows.length + reviewed.size),
 			neighborCount: visitRows.reduce((sum, v) => sum + v.companionCount, 0),
 			facilityCount: new Set(visitRows.map((v) => v.facilityId)).size,
 			reviewTarget: target

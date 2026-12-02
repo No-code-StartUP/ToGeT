@@ -1,5 +1,7 @@
 // Drizzle table definitions (Supabase Postgres). Add tables here, then run `bun run db:generate`.
 import {
+	type JoinMode,
+	joinModeSchema,
 	type PartyCategory,
 	type PostCategory,
 	partyCategorySchema,
@@ -126,6 +128,10 @@ export const parties = pgTable(
 		memberCount: integer("member_count").notNull().default(1),
 		capacity: integer("capacity").notNull(),
 		tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+		/** instant: 자리가 있으면 바로 참여, approval: 신청 → 모임장이 확정. */
+		joinMode: text("join_mode").$type<JoinMode>().notNull().default("approval"),
+		/** 시설 안에서 만날 곳(예: "정문 앞 벤치"). 모임장과 확정된 참여자에게만 보입니다. */
+		meetingPoint: text("meeting_point"),
 		createdAt: createdAt(),
 	},
 	(t) => [
@@ -133,6 +139,7 @@ export const parties = pgTable(
 		index("parties_host_id_idx").on(t.hostId),
 		index("parties_facility_id_idx").on(t.facilityId),
 		check("parties_category_check", oneOf(t.category, partyCategorySchema.options)),
+		check("parties_join_mode_check", oneOf(t.joinMode, joinModeSchema.options)),
 		check("parties_time_check", sql`${t.endsAt} > ${t.startsAt}`),
 		// 계약과 같은 범위(나를 포함해 2~20명). 인원은 모임장 1명부터 정원까지.
 		check("parties_capacity_check", sql`${t.capacity} between 2 and 20`),
@@ -156,6 +163,32 @@ export const partyMembers = pgTable(
 	(t) => [
 		primaryKey({ columns: [t.partyId, t.userId] }),
 		index("party_members_user_id_idx").on(t.userId),
+	],
+).enableRLS();
+
+/**
+ * 승인제 모임의 참여 신청. 확정되면 행을 지우고 party_members로 옮기고, 거절되면
+ * rejected로 남아 다시 신청할 수 없습니다. 신청 중에는 정원을 차지하지 않습니다.
+ */
+export const partyRequests = pgTable(
+	"party_requests",
+	{
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		/** 신청할 때 남긴 한마디. 없으면 빈 문자열. */
+		message: text("message").notNull().default(""),
+		status: text("status").$type<"pending" | "rejected">().notNull().default("pending"),
+		createdAt: createdAt(),
+	},
+	// 기본 키(party_id, user_id)가 모임별 조회를, 이 인덱스가 "내가 신청한 모임"을 맡습니다.
+	(t) => [
+		primaryKey({ columns: [t.partyId, t.userId] }),
+		index("party_requests_user_id_idx").on(t.userId),
+		check("party_requests_status_check", sql`${t.status} in ('pending', 'rejected')`),
 	],
 ).enableRLS();
 
@@ -269,8 +302,6 @@ export const chatRooms = pgTable(
 		guestId: uuid("guest_id")
 			.notNull()
 			.references(() => profiles.id, { onDelete: "cascade" }),
-		appointmentAt: timestamp("appointment_at"),
-		appointmentSpot: text("appointment_spot"),
 		createdAt: createdAt(),
 	},
 	// 유일 키(party_id, guest_id)가 모임별 조회를, 이 인덱스가 "내가 손님인 방"을 맡습니다.

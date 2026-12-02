@@ -124,7 +124,7 @@ describe("record API", () => {
 			place: "주민센터 강당",
 			startsAt: "2026-11-01T10:00:00.000Z",
 			endsAt: "2026-11-01T12:00:00.000Z",
-			memberCount: 1,
+			memberCount: 2,
 			capacity: 4,
 		});
 		const review = await clientAs(otherId).record.createReview({

@@ -132,8 +132,9 @@ const futsal = await nearest("sports", ["풋살", "축구"]);
 const studyRoom = await nearest("study", ["도서관", "회의실"]);
 const practice = await nearest("stage", ["연습", "음악"]);
 const bookClub = await nearest("study", ["도서관", "동아리"]);
+const tableTennis = await nearest("sports", ["탁구"]);
 
-const parties: (typeof schema.parties.$inferInsert)[] = [
+const partyRows: (typeof schema.parties.$inferInsert)[] = [
 	{
 		id: "seed-badminton",
 		title: "같이 배드민턴 하실 고양시 분 모음~",
@@ -205,7 +206,38 @@ const parties: (typeof schema.parties.$inferInsert)[] = [
 		tags: ["풋살", "경력 무관"],
 		createdAt: minutesAgo(180),
 	},
+	{
+		id: "seed-pingpong",
+		title: "탁구칠 수 있는 분 모읍니다",
+		category: "sports",
+		hostId: meId,
+		...tableTennis,
+		description: "주말에 가볍게 랠리해요. 초보도 괜찮아요.",
+		startsAt: kst(daysUntil(6), 14),
+		endsAt: kst(daysUntil(6), 16),
+		capacity: 4,
+		tags: ["초보 환영"],
+	},
 ];
+
+/**
+ * 참여 방식과 만날 곳. 데모 계정이 참여 중인 배드민턴과 데모 계정이 연 탁구는 승인제라
+ * 만날 곳이 보이고, 토익은 승인제지만 데모 계정은 참여 전이라 잠겨 보입니다.
+ */
+const joinRules: Record<
+	string,
+	Pick<typeof schema.parties.$inferInsert, "joinMode" | "meetingPoint">
+> = {
+	"seed-badminton": { joinMode: "approval", meetingPoint: "체육관 입구" },
+	"seed-toeic": { joinMode: "approval", meetingPoint: "2층 열람실 앞" },
+	"seed-pingpong": { joinMode: "approval", meetingPoint: "정문 앞 벤치" },
+};
+const parties = partyRows.map((party) => ({
+	joinMode: "instant" as const,
+	meetingPoint: null,
+	...party,
+	...joinRules[party.id as string],
+}));
 
 const posts: (typeof schema.posts.$inferInsert)[] = [
 	{
@@ -280,13 +312,10 @@ const reviews: (typeof schema.reviews.$inferInsert)[] = [
 ];
 
 // 배드민턴 모임장과 나눈 대화. 조금 전에 주고받은 것으로 넣어서 새 메시지가 그 아래에 붙습니다.
-const room = {
-	id: "seed-room-badminton",
-	partyId: "seed-badminton",
-	guestId: meId,
-	appointmentAt: kst(0, 19),
-	appointmentSpot: "체육관 입구",
-};
+const room = { id: "seed-room-badminton", partyId: "seed-badminton", guestId: meId };
+// 데모 계정이 연 탁구 모임에 들어온 참여 신청(모임장 화면에서 확정·거절해 볼 수 있음).
+const applicant = host("동네산책");
+const requestRoom = { id: "seed-room-pingpong", partyId: "seed-pingpong", guestId: applicant };
 const rally = host("주말랠리");
 const messages: (typeof schema.chatMessages.$inferInsert)[] = [
 	{
@@ -316,6 +345,13 @@ const messages: (typeof schema.chatMessages.$inferInsert)[] = [
 		senderId: meId,
 		body: "감사해요! 이따 뵐게요.",
 		sentAt: minutesAgo(1.5),
+	},
+	{
+		id: "seed-msg-request",
+		roomId: requestRoom.id,
+		senderId: applicant,
+		body: "탁구 1년 정도 쳤어요. 토요일 오후 괜찮아요!",
+		sentAt: minutesAgo(30),
 	},
 ];
 
@@ -365,8 +401,14 @@ for (const party of parties) {
 await upsert(schema.posts, posts);
 await upsert(schema.visits, visits);
 await upsert(schema.reviews, reviews);
-await upsert(schema.chatRooms, [room]);
+await upsert(schema.chatRooms, [room, requestRoom]);
+await db.delete(schema.partyRequests).where(eq(schema.partyRequests.partyId, "seed-pingpong"));
+await db.insert(schema.partyRequests).values({
+	partyId: "seed-pingpong",
+	userId: applicant,
+	message: "탁구 1년 정도 쳤어요. 토요일 오후 괜찮아요!",
+});
 await upsert(schema.chatMessages, messages);
 await client.end();
 
-console.log(`시드 완료. 데모 계정: ${DEMO.email} / ${DEMO.password}`);
+console.log(`시드 완료. 데모 계정: ${DEMO.email} (비밀번호는 .dev.vars의 DEMO_PASSWORD)`);
