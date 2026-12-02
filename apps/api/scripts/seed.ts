@@ -17,8 +17,12 @@ const env = (name: string) => {
 	return value;
 };
 
-/** 로그인해서 둘러볼 데모 계정. 이 계정으로 기록·대화가 채워져 있습니다. */
-const DEMO = { email: "demo@toget.dev", password: "toget-demo-1234", nickname: "행신동새내기" };
+/**
+ * 로그인해서 둘러볼 데모 계정. 이 계정으로 기록·대화가 채워져 있습니다.
+ * 저장소가 공개라 비밀번호는 `.dev.vars`의 `DEMO_PASSWORD`로만 받고, 시드를 돌릴 때마다
+ * 이미 있는 데모 계정의 비밀번호도 이 값으로 맞춥니다.
+ */
+const DEMO = { email: "demo@toget.dev", password: env("DEMO_PASSWORD"), nickname: "행신동새내기" };
 const HOSTS = [
 	"주말랠리",
 	"토익D-30",
@@ -35,12 +39,24 @@ const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {
 const client = postgres(env("DIRECT_DATABASE_URL"), { max: 1 });
 const db = drizzle(client, { schema });
 
-async function ensureUser(email: string, password: string, nickname: string) {
+/** 이메일로 사용자를 찾고 없으면 만듭니다. `resetPassword`면 있는 사용자의 비밀번호도 바꿉니다. */
+async function ensureUser(
+	email: string,
+	password: string,
+	nickname: string,
+	resetPassword = false,
+) {
 	for (let page = 1; ; page++) {
 		const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
 		if (error) throw error;
 		const found = data.users.find((u) => u.email === email);
-		if (found) return found.id;
+		if (found) {
+			if (resetPassword) {
+				const { error } = await admin.auth.admin.updateUserById(found.id, { password });
+				if (error) throw error;
+			}
+			return found.id;
+		}
 		if (data.users.length < 200) break;
 	}
 	const { data, error } = await admin.auth.admin.createUser({
@@ -67,7 +83,7 @@ function daysUntil(weekday: number) {
 }
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
-const meId = await ensureUser(DEMO.email, DEMO.password, DEMO.nickname);
+const meId = await ensureUser(DEMO.email, DEMO.password, DEMO.nickname, true);
 const hostIds = new Map<string, string>();
 for (const [i, nickname] of HOSTS.entries()) {
 	hostIds.set(nickname, await ensureUser(`host${i + 1}@toget.dev`, crypto.randomUUID(), nickname));

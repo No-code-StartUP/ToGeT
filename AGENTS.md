@@ -66,7 +66,7 @@ bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-cas
 
 - `apps/api/.dev.vars`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`(트랜잭션
   풀러 6543), `DIRECT_DATABASE_URL`(세션 풀러 5432, 마이그레이션·시드용),
-  `GEMINI_API_KEY`. API가 읽는 이름은 `apps/api/src/env.ts`의 스키마에 있으니, 더하면
+  `GEMINI_API_KEY`, `DEMO_PASSWORD`(시드의 데모 계정 비밀번호, 시드만 읽음). API가 읽는 이름은 `apps/api/src/env.ts`의 스키마에 있으니, 더하면
   거기도 고치세요.
 - `apps/web/.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
   브라우저에 노출되므로 publishable 키만 둡니다.
@@ -76,7 +76,8 @@ bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-cas
 박히므로 바꾼 뒤에는 다시 배포해야 합니다.
 
 DB는 로컬이 아니라 **Supabase 프로젝트 하나**입니다. `db:migrate`, `db:seed`는 그
-프로젝트에 바로 적용됩니다. 데모 계정은 `demo@toget.dev` / `toget-demo-1234`입니다.
+프로젝트에 바로 적용됩니다. 데모 계정은 `demo@toget.dev`이고,
+비밀번호는 `.dev.vars`의 `DEMO_PASSWORD`입니다(시드가 그 값으로 맞춤, 저장소에 적지 않음).
 
 `bun run check`는 pre-commit 훅과 같은 검사를 저장소 전체에 대해 실행합니다.
 통과할지 추측하지 말고, 사소하지 않은 변경 후에는 실행하세요. `bun run dev`
