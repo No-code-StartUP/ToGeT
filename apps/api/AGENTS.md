@@ -28,7 +28,6 @@ scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입 (실제
 scripts/import-facilities.ts  공공시설 엑셀 → facilities 적재
 scripts/lib/facility-rows.ts  원본 행 정리·목적 분류(순수 함수, 테스트 있음)
 data/                공공데이터 원본 엑셀 (data.go.kr 15013117)
-src/sport.ts         종목 낱말 규칙(시설 분류와 모임 글 짐작이 함께 씀)
 src/geo.ts           거리 계산 SQL, "도보 N분" 같은 표시 규칙
 test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
@@ -54,7 +53,7 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 장소에서 20km 안의 시설에서 열리는 모임만 보여줍니다.
 
 **AI 추천:** `facility.recommend`가 목적·종목·인원에 맞는 가까운 후보 12곳을 뽑아
-(종목을 안 골랐으면 모임 글에서 `src/sport.ts`의 낱말로 짐작해 그 종목만)
+(종목을 안 골랐으면 모임 글에서 계약의 `sportFromText`로 짐작해 그 종목만)
 Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 구조화 출력(JSON)으로
 최대 3곳과 이유를 받습니다(`src/recommend.ts`). 응답에서 후보에 없는 id는 버려서 AI가
 없는 시설을 지어낼 수 없습니다. 사용자가 쓴 모임 글은 따옴표 안 자료로만 프롬프트에

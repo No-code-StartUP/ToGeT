@@ -1,4 +1,4 @@
-import type { PartyCategory, Sport } from "@app/contract";
+import { type PartyCategory, type Sport, sportFromText } from "@app/contract";
 import { and, asc, eq, gte, ilike, isNull, or } from "drizzle-orm";
 import { AiUnavailableError } from "../ai";
 import { type Db, schema } from "../db";
@@ -6,7 +6,6 @@ import { describeFee } from "../facility-format";
 import { describeAccess, describeArea, distanceMetersSql, type Point } from "../geo";
 import { authed } from "../orpc";
 import { buildPrompt, parsePicks, picksResponseSchema } from "../recommend";
-import { sportFromText } from "../sport";
 import { myPlace } from "./profile";
 
 const { facilities: f } = schema;

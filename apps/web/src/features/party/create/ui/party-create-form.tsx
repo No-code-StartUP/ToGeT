@@ -1,5 +1,5 @@
 import type { Sport } from "@app/contract";
-import { partyCreateInputSchema } from "@app/contract";
+import { categoryFromText, partyCreateInputSchema, sportFromText } from "@app/contract";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -72,6 +72,10 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 	const category = watch("category");
 	const facilityId = watch("facilityId");
 	const [sport, setSport] = useState<Sport>();
+	/** 사용자가 직접 누른 칩은 글을 고쳐도 바꾸지 않습니다. */
+	const [touched, setTouched] = useState({ category: false, sport: false });
+	const title = watch("title");
+	const description = watch("description");
 	const capacity = watch("capacity");
 	const facilities = useFacilitiesQuery(category, {
 		sport: category === "sports" ? sport : undefined,
@@ -90,6 +94,18 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 		setPicked(facility);
 		setValue("facilityId", facility.id, { shouldValidate: true });
 	};
+
+	// 글("탁구칠 분…")에 맞춰 목적·종목 칩을 미리 켭니다. 맞는 낱말이 없으면 그대로 둡니다.
+	useEffect(() => {
+		const text = `${title} ${description}`;
+		const guessedCategory = touched.category ? null : categoryFromText(text);
+		if (guessedCategory && guessedCategory !== category) {
+			setValue("category", guessedCategory, { shouldValidate: true });
+			setSport(undefined);
+		}
+		const guessedSport = touched.sport ? null : sportFromText(text);
+		if (guessedSport && (guessedCategory ?? category) === "sports") setSport(guessedSport);
+	}, [title, description, touched, category, setValue]);
 
 	const recommend = useMutation(
 		orpc.facility.recommend.mutationOptions({
@@ -157,6 +173,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 											onClick={() => {
 												field.onChange(value);
 												setSport(undefined);
+												setTouched((t) => ({ ...t, category: true }));
 												recommend.reset();
 											}}
 										>
@@ -175,6 +192,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 							selected={!sport}
 							onClick={() => {
 								setSport(undefined);
+								setTouched((t) => ({ ...t, sport: true }));
 								recommend.reset();
 							}}
 						>
@@ -186,6 +204,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 								selected={sport === value}
 								onClick={() => {
 									setSport(value);
+									setTouched((t) => ({ ...t, sport: true }));
 									recommend.reset();
 								}}
 							>
@@ -241,7 +260,14 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 					<div className="flex gap-2">
 						<button
 							type="button"
-							className={secondaryButtonClass}
+							className={cn(
+								secondaryButtonClass,
+								// 글과 목적이 채워지면 AI가 고를 거리가 생기니 눈에 띄게.
+								category &&
+									title.trim() &&
+									!recommend.data &&
+									"bg-brand/10 text-brand hover:bg-brand/15",
+							)}
 							disabled={recommend.isPending}
 							onClick={askAi}
 						>

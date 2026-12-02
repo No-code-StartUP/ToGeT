@@ -3,6 +3,9 @@ import { z } from "zod";
 import { chatContract } from "./chat";
 import { facilityContract } from "./facility";
 import { partyContract } from "./party";
+
+export { categoryFromText, SPORT_RULES, sportFromText } from "./party-guess";
+
 import { postContract } from "./post";
 import { profileContract } from "./profile";
 import { recordContract } from "./record";

@@ -1,7 +1,6 @@
 // 전국공공시설개방정보표준데이터(data.go.kr 15013117)의 한 행을 facilities 행으로 바꿉니다.
 // 순수 함수만 둡니다. 파일 읽기와 DB 쓰기는 scripts/import-facilities.ts가 합니다.
-import type { PartyCategory, Sport } from "@app/contract";
-import { SPORT_RULES } from "../../src/sport";
+import { type PartyCategory, SPORT_RULES, type Sport } from "@app/contract";
 
 /** 원본 엑셀의 칸 이름 그대로. */
 export type RawFacilityRow = Record<
