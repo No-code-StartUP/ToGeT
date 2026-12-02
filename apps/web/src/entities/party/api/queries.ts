@@ -5,3 +5,8 @@ import { orpc } from "@/shared/api";
 export function usePartiesQuery(category?: PartyCategory) {
 	return useQuery(orpc.party.list.queryOptions({ input: { category } }));
 }
+
+/** 모임 상세: 참여자, 장소 정보, 나와의 관계(host/member/none). */
+export function usePartyQuery(id: string) {
+	return useQuery(orpc.party.get.queryOptions({ input: { id } }));
+}

@@ -1,0 +1,5 @@
+[install]
+# 패키지를 npm처럼 한 곳(node_modules)에 평평하게 설치합니다. 기본값(isolated)은 패키지마다
+# 의존성 링크를 따로 둬서, Vite 8이 React·React Query 같은 패키지를 두 벌 묶고
+# "Invalid hook call", "No QueryClient set" 오류가 납니다.
+linker = "hoisted"

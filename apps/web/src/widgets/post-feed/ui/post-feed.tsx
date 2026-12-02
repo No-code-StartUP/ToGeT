@@ -6,8 +6,8 @@ import { Chip, Skeleton, SortLabel } from "@/shared/ui";
 
 const categories = Object.entries(postCategoryLabels) as [PostCategory, string][];
 
-/** 게시글 검색, 분류 필터, 글 목록. */
-export function PostFeed() {
+/** 게시글 검색, 분류 필터, 글 목록. 글을 누르면 `onOpen(글 id)`. */
+export function PostFeed({ onOpen }: { onOpen: (postId: string) => void }) {
 	const [category, setCategory] = useState<PostCategory>();
 	const [query, setQuery] = useDebounceValue("", 300);
 	const {
@@ -64,7 +64,16 @@ export function PostFeed() {
 						{query ? "검색 결과가 없어요." : "아직 올라온 글이 없어요."}
 					</p>
 				) : (
-					posts.map((post) => <PostCard key={post.id} post={post} />)
+					posts.map((post) => (
+						<button
+							key={post.id}
+							type="button"
+							className="rounded-[14px] text-left transition-transform active:scale-[0.99]"
+							onClick={() => onOpen(post.id)}
+						>
+							<PostCard post={post} />
+						</button>
+					))
 				)}
 			</section>
 		</div>

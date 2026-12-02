@@ -2,7 +2,7 @@ import "@stackflow/plugin-basic-ui/index.css";
 import "@/app/styles/index.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { AppProviders } from "@/app/providers";
+import { AppProviders, SessionGate } from "@/app/providers";
 import { Stack } from "@/app/stackflow";
 
 const rootElement = document.getElementById("root");
@@ -13,7 +13,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
 	<StrictMode>
 		<AppProviders>
-			<Stack />
+			<SessionGate>
+				<Stack />
+			</SessionGate>
 		</AppProviders>
 	</StrictMode>,
 );

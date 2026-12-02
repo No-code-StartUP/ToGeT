@@ -10,7 +10,7 @@ import { Chip, Skeleton, SortLabel } from "@/shared/ui";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
 
-/** 목적별 필터와 우리 동네 모임팟 목록. 모임을 누르면 모임장과의 대화방이 열립니다. */
+/** 목적별 필터와 우리 동네 모임팟 목록. 모임을 누르면 모임 상세가 열립니다. */
 export function PartyFeed() {
 	const { push } = useFlow();
 	const [category, setCategory] = useState<PartyCategory>();
@@ -56,7 +56,7 @@ export function PartyFeed() {
 							key={party.id}
 							type="button"
 							className="rounded-2xl text-left transition-transform active:scale-[0.99]"
-							onClick={() => push("ChatPage", { partyId: party.id })}
+							onClick={() => push("PartyDetailPage", { partyId: party.id })}
 						>
 							<PartyCard party={party} />
 						</button>

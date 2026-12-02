@@ -1,19 +1,117 @@
 {
   "version": "7",
-  "dialect": "sqlite",
+  "dialect": "postgresql",
   "entries": [
     {
       "idx": 0,
-      "version": "6",
-      "when": 1795525220969,
-      "tag": "0000_common_quasimodo",
+      "version": "7",
+      "when": 1796024687002,
+      "tag": "0000_init",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "6",
-      "when": 1795745262554,
-      "tag": "0001_cultured_kid_colt",
+      "version": "7",
+      "when": 1796024694929,
+      "tag": "0001_auth_profile_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796032579421,
+      "tag": "0002_facilities_drop_mock_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796032581093,
+      "tag": "0003_clear_mock_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796032614896,
+      "tag": "0004_public_facilities",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796039551959,
+      "tag": "0005_facility_category_and_sport",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796039553680,
+      "tag": "0006_facility_drop_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796039555090,
+      "tag": "0007_party_categories_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796039730460,
+      "tag": "0008_facility_fee_unit",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796111420589,
+      "tag": "0009_party_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796111798060,
+      "tag": "0010_chat_realtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796112026327,
+      "tag": "0011_chat_realtime_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796112211990,
+      "tag": "0012_chat_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796112503907,
+      "tag": "0013_post_comments_likes",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796114655934,
+      "tag": "0014_visits_from_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796195612134,
+      "tag": "0015_indexes_checks_review_rating",
       "breakpoints": true
     }
   ]

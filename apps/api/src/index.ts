@@ -1,57 +1,6 @@
-import { OpenAPIHandler } from "@orpc/openapi/fetch";
-import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
-import { ORPCError, onError } from "@orpc/server";
-import { RPCHandler } from "@orpc/server/fetch";
-import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
-import { Hono } from "hono";
-import { createDb } from "./db";
-import { router } from "./router";
+import { createRequestListener } from "./server";
 
-// Log server faults only; expected client errors (400/404…) are just responses.
-function logServerError(error: unknown) {
-	if (error instanceof ORPCError && error.status < 500) return;
-	console.error(error);
-}
-
-/** Typed RPC endpoint used by apps/web (`/api/rpc/*`). */
-const rpcHandler = new RPCHandler(router, {
-	interceptors: [onError(logServerError)],
-});
-
-/** The same procedures as plain REST + interactive docs at `/api/docs`. */
-const openAPIHandler = new OpenAPIHandler(router, {
-	interceptors: [onError(logServerError)],
-	plugins: [
-		new OpenAPIReferencePlugin({
-			schemaConverters: [new ZodToJsonSchemaConverter()],
-			docsPath: "/docs",
-			specGenerateOptions: {
-				info: { title: "App API", version: "1.0.0" },
-				servers: [{ url: "/api" }],
-			},
-		}),
-	],
-});
-
-const app = new Hono<{ Bindings: Env }>();
-
-app.use("/api/rpc/*", async (c, next) => {
-	const { matched, response } = await rpcHandler.handle(c.req.raw, {
-		prefix: "/api/rpc",
-		context: { db: createDb(c.env.DB) },
-	});
-	if (matched) return c.newResponse(response.body, response);
-	await next();
-});
-
-app.use("/api/*", async (c, next) => {
-	const { matched, response } = await openAPIHandler.handle(c.req.raw, {
-		prefix: "/api",
-		context: { db: createDb(c.env.DB) },
-	});
-	if (matched) return c.newResponse(response.body, response);
-	await next();
-});
-
-// Workers runtime requires the app as the module's default export.
-export default app;
+// Vercel 함수 진입점(Build Output API, Node.js). `scripts/vercel-output.ts`가 이 파일을
+// 하나로 묶어 .vercel/output/functions/api.func/index.mjs로 만듭니다. Vercel의 Node 함수는
+// (req, res) 처리기를 default export로 받습니다.
+export default createRequestListener();

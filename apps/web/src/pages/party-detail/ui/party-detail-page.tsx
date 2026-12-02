@@ -1,0 +1,158 @@
+import { AppScreen } from "@stackflow/plugin-basic-ui";
+import type { ActivityComponentType } from "@stackflow/react";
+import { useFlow } from "@stackflow/react";
+import { ChevronLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChatRoomRow, useChatRoomsQuery } from "@/entities/chat";
+import { FacilityInfo } from "@/entities/facility";
+import {
+	formatPartySchedule,
+	type PartyDetail,
+	partyCategoryLabels,
+	usePartyQuery,
+} from "@/entities/party";
+import { useOpenChat } from "@/features/chat/open";
+import { PartyMembershipBar } from "@/features/party/join";
+import { Badge, Skeleton } from "@/shared/ui";
+
+export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ params }) => {
+	const { pop, push } = useFlow();
+	const { data, isPending, isError } = usePartyQuery(params.partyId);
+	const openChat = useOpenChat((roomId) => push("ChatPage", { roomId }));
+
+	return (
+		<AppScreen backgroundColor="var(--background)">
+			<div className="flex h-full flex-col">
+				<header className="flex h-20 shrink-0 items-center gap-3 bg-card px-4">
+					<button type="button" aria-label="뒤로" onClick={() => pop()}>
+						<ChevronLeft className="size-6 text-primary" strokeWidth={1.8} aria-hidden />
+					</button>
+					<h1 className="truncate text-lg leading-[25px] font-bold text-primary">모임 상세</h1>
+				</header>
+
+				{isPending ? (
+					<div className="flex flex-col gap-4 p-5">
+						<Skeleton className="h-[180px] rounded-2xl bg-card" />
+						<Skeleton className="h-[120px] rounded-2xl bg-card" />
+					</div>
+				) : isError ? (
+					<p className="flex-1 py-10 text-center text-sm text-muted-foreground">
+						모임을 불러오지 못했어요.
+					</p>
+				) : (
+					<>
+						<PartyBody detail={data} />
+						<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+							<PartyMembershipBar
+								detail={data}
+								onChat={() => openChat.mutate({ partyId: data.party.id })}
+								hostSlot={<HostChats partyId={data.party.id} />}
+							/>
+						</div>
+					</>
+				)}
+			</div>
+		</AppScreen>
+	);
+};
+
+function PartyBody({ detail }: { detail: PartyDetail }) {
+	const { party, members, facility, isFull } = detail;
+	return (
+		<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+				<div className="flex items-center justify-between gap-2 text-[11px] leading-[15px]">
+					<span className="font-bold text-foreground/70">
+						{isFull ? "모집 마감" : "모집 중"} · {party.memberCount}/{party.capacity}명
+					</span>
+					<span className="text-muted-foreground">{partyCategoryLabels[party.category]}</span>
+				</div>
+				<h2 className="text-xl leading-[29px] font-bold">{party.title}</h2>
+				<p className="text-[13px] leading-[18px] text-muted-foreground">
+					{formatPartySchedule(party)} · {party.place}
+				</p>
+				{party.description && (
+					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep">
+						{party.description}
+					</p>
+				)}
+				{party.tags.length > 0 && (
+					<ul className="flex flex-wrap gap-1.5">
+						{party.tags.map((tag) => (
+							<li key={tag}>
+								<Badge
+									variant="secondary"
+									className="h-auto rounded-lg px-2.5 py-[5px] text-xs leading-[17px]"
+								>
+									{tag}
+								</Badge>
+							</li>
+						))}
+					</ul>
+				)}
+			</article>
+
+			<Section title={`함께하는 이웃 ${members.length}명`}>
+				<ul className="flex flex-col gap-2 rounded-2xl bg-card p-4">
+					{members.map((member) => (
+						<li key={member.id} className="flex items-center gap-3">
+							<span
+								className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-bold"
+								aria-hidden
+							>
+								{member.nickname.slice(0, 1)}
+							</span>
+							<span className="flex-1 text-sm leading-5">{member.nickname}</span>
+							{member.isHost && (
+								<span className="text-xs leading-[17px] font-bold text-brand">모임장</span>
+							)}
+						</li>
+					))}
+				</ul>
+			</Section>
+
+			{facility && (
+				<Section title="모임 장소">
+					<FacilityInfo facility={facility} />
+				</Section>
+			)}
+		</div>
+	);
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section className="flex flex-col gap-3">
+			<h3 className="text-lg leading-[25px] font-bold">{title}</h3>
+			{children}
+		</section>
+	);
+}
+
+/** 내 모임에 말을 건 이웃들과의 대화. */
+function HostChats({ partyId }: { partyId: string }) {
+	const { push } = useFlow();
+	const { data } = useChatRoomsQuery(partyId);
+	if (!data || data.length === 0) {
+		return (
+			<p className="text-center text-sm leading-5 text-muted-foreground">
+				내가 연 모임이에요. 이웃이 말을 걸면 여기에 대화가 보여요.
+			</p>
+		);
+	}
+	return (
+		<div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto">
+			<h3 className="text-sm leading-5 font-bold">대화 중인 이웃 {data.length}명</h3>
+			{data.map((room) => (
+				<button
+					key={room.id}
+					type="button"
+					className="w-full text-left"
+					onClick={() => push("ChatPage", { roomId: room.id })}
+				>
+					<ChatRoomRow room={room} />
+				</button>
+			))}
+		</div>
+	);
+}

@@ -1,32 +1,52 @@
+import type { Sport } from "@app/contract";
 import { partyCreateInputSchema } from "@app/contract";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type ReactNode, useEffect, useId } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { FacilityOption, useFacilitiesQuery } from "@/entities/facility";
+import {
+	type Facility,
+	FacilityInfo,
+	FacilityOption,
+	sportLabels,
+	useFacilitiesQuery,
+} from "@/entities/facility";
 import { type PartyCategory, partyCategoryLabels } from "@/entities/party";
+import { useMeQuery } from "@/entities/session";
+import { orpc } from "@/shared/api";
 import { cn } from "@/shared/lib";
-import { Chip, Skeleton, SortLabel, sparkleIcon, Textarea } from "@/shared/ui";
+import {
+	Button,
+	Chip,
+	ErrorText,
+	Field,
+	fieldInputClass,
+	Skeleton,
+	SortLabel,
+	sparkleIcon,
+	Textarea,
+} from "@/shared/ui";
 import { defaultSchedule } from "../model/schedule";
 import { useCreateParty } from "../model/use-create-party";
+import { AiPicks } from "./ai-picks";
+import { FacilitySearchDialog } from "./facility-search-dialog";
 import { ScheduleField } from "./schedule-field";
 import { TagField } from "./tag-field";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
-
-/** 아직 내 장소를 바꿀 수 없어서 고정입니다. */
-const MY_PLACE = "고양시 덕양구 행신동";
-
-const comingSoon = () => toast("곧 쓸 수 있어요");
+const sports = Object.entries(sportLabels) as [Sport, string][];
 
 type PartyCreateFormProps = {
 	/** 스크롤 영역 맨 위에 그릴 화면 제목. */
 	header: ReactNode;
+	/** 내 장소 옆 "변경" 버튼. 다른 feature(내 장소 바꾸기)라 페이지가 넣어줍니다. */
+	placeChanger?: ReactNode;
 	onCreated: () => void;
 };
 
 /** 모임 글 등록 양식. 목적을 고르면 내 장소에서 가까운 공공시설을 추천합니다. */
-export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
+export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreateFormProps) {
 	const ids = useId();
 	const { mutate, isPending } = useCreateParty(onCreated);
 	const {
@@ -35,6 +55,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 		handleSubmit,
 		watch,
 		setValue,
+		getValues,
 		formState: { errors },
 	} = useForm({
 		resolver: zodResolver(partyCreateInputSchema),
@@ -50,15 +71,55 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 
 	const category = watch("category");
 	const facilityId = watch("facilityId");
-	const facilities = useFacilitiesQuery(category);
+	const [sport, setSport] = useState<Sport>();
+	const capacity = watch("capacity");
+	const facilities = useFacilitiesQuery(category, {
+		sport: category === "sports" ? sport : undefined,
+		// 모집 인원보다 작은 곳은 빼고 추천합니다.
+		minCapacity: Number.isInteger(capacity) && capacity >= 2 ? capacity : undefined,
+	});
+	const minCapacity = Number.isInteger(capacity) && capacity >= 2 ? capacity : undefined;
+	/** 검색으로 고른 시설. 추천 목록에 없어도 맨 위에 선택된 채로 보입니다. */
+	const [picked, setPicked] = useState<Facility | null>(null);
+	const options = [
+		...(picked && !facilities.data?.some((f) => f.id === picked.id) ? [picked] : []),
+		...(facilities.data ?? []),
+	];
+	const selectedFacility = options.find((f) => f.id === facilityId);
+	const pick = (facility: Facility) => {
+		setPicked(facility);
+		setValue("facilityId", facility.id, { shouldValidate: true });
+	};
 
-	// 목적을 바꾸면 가장 가까운 시설을 먼저 골라둡니다.
+	const recommend = useMutation(
+		orpc.facility.recommend.mutationOptions({
+			onError: () =>
+				toast.error("AI 추천을 불러오지 못했어요. 거리순 추천과 직접 검색은 그대로 쓸 수 있어요."),
+		}),
+	);
+	const askAi = () => {
+		if (!category) {
+			toast("무엇을 함께 할지 먼저 골라주세요");
+			return;
+		}
+		const { title, description } = getValues();
+		recommend.mutate({
+			category,
+			sport: category === "sports" ? sport : undefined,
+			title,
+			description,
+			capacity: minCapacity,
+		});
+	};
+	const me = useMeQuery();
+
+	// 목적을 바꾸면 가장 가까운 시설을 먼저 골라둡니다(검색으로 고른 시설은 그대로 둠).
 	useEffect(() => {
 		const list = facilities.data;
-		if (list && !list.some((f) => f.id === facilityId)) {
+		if (list && facilityId !== picked?.id && !list.some((f) => f.id === facilityId)) {
 			setValue("facilityId", list[0]?.id ?? "");
 		}
-	}, [facilities.data, facilityId, setValue]);
+	}, [facilities.data, facilityId, picked, setValue]);
 
 	return (
 		<form
@@ -74,7 +135,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						id={`${ids}-title`}
 						placeholder="같이 배드민턴 하실 고양시 분 모음~"
 						aria-invalid={!!errors.title}
-						className={fieldClass}
+						className={fieldInputClass}
 						{...register("title")}
 					/>
 				</Field>
@@ -93,7 +154,11 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 											tone={selected ? "filled" : "ghost"}
 											size="md"
 											aria-pressed={selected}
-											onClick={() => field.onChange(value)}
+											onClick={() => {
+												field.onChange(value);
+												setSport(undefined);
+												recommend.reset();
+											}}
 										>
 											{label}
 										</Chip>
@@ -104,16 +169,36 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 					/>
 				</Field>
 
+				{category === "sports" && (
+					<fieldset className="-mt-2 flex gap-2 overflow-x-auto" aria-label="운동 종목">
+						<Chip
+							selected={!sport}
+							onClick={() => {
+								setSport(undefined);
+								recommend.reset();
+							}}
+						>
+							전체 종목
+						</Chip>
+						{sports.map(([value, label]) => (
+							<Chip
+								key={value}
+								selected={sport === value}
+								onClick={() => {
+									setSport(value);
+									recommend.reset();
+								}}
+							>
+								{label}
+							</Chip>
+						))}
+					</fieldset>
+				)}
+
 				<Field label="내 장소" hint="내 장소를 기준으로 가까운 시설을 추천해요.">
 					<div className="flex items-center gap-3 rounded-[10px] bg-card p-[13px] text-sm leading-5">
-						<span className="flex-1">{MY_PLACE}</span>
-						<button
-							type="button"
-							className="text-[13px] font-medium text-black"
-							onClick={comingSoon}
-						>
-							변경
-						</button>
+						<span className="flex-1">{me.data?.place.name ?? " "}</span>
+						{placeChanger}
 					</div>
 				</Field>
 
@@ -124,11 +209,11 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						</h2>
 						<SortLabel />
 					</div>
-					{!category ? (
+					{!category && !picked ? (
 						<p className="rounded-xl bg-card p-[13px] text-xs leading-[17px] text-muted-foreground">
 							무엇을 함께 할지 고르면 가까운 시설을 추천해드려요.
 						</p>
-					) : facilities.isPending ? (
+					) : category && facilities.isPending ? (
 						Array.from({ length: 3 }, (_, i) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
 							<Skeleton key={i} className="h-[67px] rounded-xl bg-card" />
@@ -136,7 +221,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 					) : (
 						<fieldset className="flex flex-col gap-[9px]">
 							<legend className="sr-only">모임할 시설</legend>
-							{facilities.data?.map((facility) => (
+							{options.map((facility) => (
 								<FacilityOption
 									key={facility.id}
 									name={`${ids}-facility`}
@@ -148,15 +233,33 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						</fieldset>
 					)}
 					{category && errors.facilityId && <ErrorText>{errors.facilityId.message}</ErrorText>}
+					{category && options.length === 0 && (
+						<p className="rounded-xl bg-card p-[13px] text-xs leading-[17px] text-muted-foreground">
+							조건에 맞는 시설이 근처에 없어요. 모집 인원이나 종목을 바꾸거나 직접 검색해보세요.
+						</p>
+					)}
 					<div className="flex gap-2">
-						<button type="button" className={secondaryButtonClass} onClick={comingSoon}>
+						<button
+							type="button"
+							className={secondaryButtonClass}
+							disabled={recommend.isPending}
+							onClick={askAi}
+						>
 							<img src={sparkleIcon} alt="" width={16} height={16} />
-							AI 추천
+							{recommend.isPending ? "AI가 고르는 중…" : "AI 추천"}
 						</button>
-						<button type="button" className={secondaryButtonClass} onClick={comingSoon}>
+						<FacilitySearchDialog
+							className={secondaryButtonClass}
+							minCapacity={minCapacity}
+							onPick={pick}
+						>
 							직접 검색하기
-						</button>
+						</FacilitySearchDialog>
 					</div>
+					{recommend.data && (
+						<AiPicks picks={recommend.data} selectedId={facilityId} onPick={pick} />
+					)}
+					{selectedFacility && <FacilityInfo facility={selectedFacility} />}
 				</section>
 
 				<div className="flex gap-3">
@@ -183,7 +286,7 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 						error={errors.capacity?.message}
 						className="min-w-0 flex-1"
 					>
-						<div className={cn(fieldClass, "flex h-12 items-center border border-border")}>
+						<div className={cn(fieldInputClass, "flex h-12 items-center border border-border")}>
 							<input
 								id={`${ids}-capacity`}
 								type="number"
@@ -222,55 +325,13 @@ export function PartyCreateForm({ header, onCreated }: PartyCreateFormProps) {
 			</div>
 
 			<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
-				<button
-					type="submit"
-					disabled={isPending}
-					className="h-[51px] w-full rounded-xl bg-brand text-base leading-[23px] font-bold text-brand-foreground transition-opacity disabled:opacity-60"
-				>
+				<Button type="submit" variant="brand" size="cta" disabled={isPending}>
 					{isPending ? "올리는 중…" : "글 등록하기"}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);
 }
 
-const fieldClass =
-	"w-full rounded-[10px] bg-card px-[13px] py-[13px] text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:ring-2 aria-invalid:ring-destructive/40";
-
 const secondaryButtonClass =
 	"flex h-[41px] flex-1 items-center justify-center gap-0.5 rounded-lg bg-card text-[13px] leading-[19px] font-medium transition-colors hover:bg-card/70";
-
-function Field({
-	label,
-	htmlFor,
-	hint,
-	error,
-	className,
-	children,
-}: {
-	label: string;
-	htmlFor?: string;
-	hint?: string;
-	error?: string;
-	className?: string;
-	children: ReactNode;
-}) {
-	const Label = htmlFor ? "label" : "span";
-	return (
-		<div className={cn("flex flex-col gap-2", className)}>
-			<Label htmlFor={htmlFor} className="text-sm leading-5 font-bold">
-				{label}
-			</Label>
-			{children}
-			{error ? (
-				<ErrorText>{error}</ErrorText>
-			) : (
-				hint && <p className="text-xs leading-[17px] text-muted-foreground">{hint}</p>
-			)}
-		</div>
-	);
-}
-
-function ErrorText({ children }: { children: ReactNode }) {
-	return <p className="text-xs leading-[17px] text-destructive">{children}</p>;
-}

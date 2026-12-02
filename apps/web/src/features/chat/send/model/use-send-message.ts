@@ -4,13 +4,13 @@ import { toast } from "sonner";
 import { orpc } from "@/shared/api";
 
 /** 메시지를 보냅니다. 보내자마자 말풍선이 보이도록 대화방 캐시에 먼저 넣습니다. */
-export function useSendMessage(partyId: string) {
+export function useSendMessage(roomId: string) {
 	const queryClient = useQueryClient();
-	const roomKey = orpc.chat.room.queryKey({ input: { partyId } });
+	const roomKey = orpc.chat.room.queryKey({ input: { roomId } });
 
 	return useMutation(
 		orpc.chat.send.mutationOptions({
-			onMutate: async ({ roomId, body }) => {
+			onMutate: async ({ body }) => {
 				await queryClient.cancelQueries({ queryKey: roomKey });
 				const previous = queryClient.getQueryData<ChatRoom>(roomKey);
 				queryClient.setQueryData<ChatRoom>(
@@ -25,6 +25,7 @@ export function useSendMessage(partyId: string) {
 									roomId,
 									sender: "me",
 									body,
+									imageUrl: null,
 									sentAt: new Date().toISOString(),
 								},
 							],

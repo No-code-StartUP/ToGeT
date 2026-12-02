@@ -1,6 +1,6 @@
 # apps/api
 
-Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contract`를
+Node에서 도는 Hono입니다(배포는 Vercel 함수, 로컬은 `src/dev.ts`). 모든 엔드포인트는 `@app/contract`를
 구현한 oRPC 프로시저이고, 같은 라우터가 두 방식으로 제공됩니다.
 
 - `/api/rpc/*`: 타입이 있는 RPC. `apps/web`이 호출하는 쪽
@@ -13,41 +13,105 @@ Cloudflare Workers 위의 Hono입니다. 모든 엔드포인트는 `@app/contrac
 바뀝니다.
 
 ```
-src/index.ts         Hono 앱 + RPC/OpenAPI 핸들러 (Workers용 default export)
-src/orpc.ts          `os`: 계약에 묶인 빌더 + 요청 Context (db)
+src/app.ts           Hono 앱 + RPC/OpenAPI 핸들러. DB·토큰 검증·AI·Storage는 주입받음(AppDeps)
+src/env.ts           서버 환경 변수 스키마(zod). `process.env`는 여기서만 읽음
+src/server.ts        운영용 조립(Supabase 연결, JWT 검증, Gemini, Storage) → Node 요청 처리기
+src/index.ts         Vercel 함수 진입점(default export = 요청 처리기)
+src/dev.ts           로컬 개발 서버(:8787, `.dev.vars`를 읽음)
+src/auth.ts          Supabase access token을 프로젝트 JWKS로 검증 → 사용자 id
+src/orpc.ts          `os`/`authed`: 계약에 묶인 빌더 + 요청 Context (db, userId)
 src/router.ts        루트 라우터, 계약 네임스페이스당 키 하나
 src/routers/<ns>.ts  계약 네임스페이스당 파일 하나
-src/db/schema.ts     Drizzle 테이블, DB의 단일 출처
-migrations/          생성된 SQL (drizzle-kit), wrangler가 적용
-seed.sql             로컬 데모 데이터 (INSERT OR IGNORE), 직접 바꿔 쓰세요
-test/<ns>.test.ts    새 D1에 대해 workerd 안에서 실행되는 Vitest
+src/db/schema.ts     Drizzle 테이블(Postgres), DB의 단일 출처
+migrations/          생성된 SQL (drizzle-kit) + 직접 쓴 SQL(가입 트리거)
+scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입 (실제 시설 기준)
+scripts/import-facilities.ts  공공시설 엑셀 → facilities 적재
+scripts/lib/facility-rows.ts  원본 행 정리·목적 분류(순수 함수, 테스트 있음)
+data/                공공데이터 원본 엑셀 (data.go.kr 15013117)
+src/geo.ts           거리 계산 SQL, "도보 N분" 같은 표시 규칙
+test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
 
-로그인이 아직 없어서 앱을 쓰는 사람은 한 명(`src/me.ts`의 `ME_NAME`)입니다. 모임
-글 작성자, 이용 기록, 채팅의 "me"가 모두 이 사람입니다. 인증을 붙이면 `Context`로
-옮기세요. 테스트는 `test/client.ts`의 `client`(타입이 있는 oRPC 클라이언트)와
-`db`(데이터를 직접 넣을 때)를 씁니다.
+**DB:** Supabase Postgres. 트랜잭션 풀러(`DATABASE_URL`, 6543)에 작은 연결
+묶음(최대 3개, prepared statement 끔)을 열어 함수 인스턴스 안에서 재사용합니다(`src/db/index.ts`). 모든 테이블에
+RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
+수 없습니다. 데이터는 항상 이 API를 거칩니다.
 
-바인딩(KV, R2, 큐, 시크릿)이나 요청 컨텍스트(예: 인증 도입 후 현재 사용자)가
-더 필요해지면 `wrangler.jsonc` / `src/orpc.ts`의 `Context`에 추가하고 여기에
-적어두세요.
+**공공시설:** data.go.kr의 "전국공공시설개방정보표준데이터"(15013117)를 엑셀로
+받아 `data/public-facilities-<날짜>.xls`로 두고 `bun run db:import-facilities`를
+돌립니다(분기마다 갱신). 같은 공간은 덮어쓰고, 원본에서 빠진 시설은 지우지 않습니다
+(모임이 가리킬 수 있어서). 시설마다 대표 목적 하나(운동/스터디·회의/소모임·행사/
+공연·연습/취미·공방/야외·캠핑, 계약의 `partyCategorySchema`)와 운동이면 종목을
+`facility-rows.ts`가 정합니다. 공간 이름(건물 이름을 뗀 것) → 원본 유형 → 건물 이름
+순서로 낱말을 봅니다. 요금 칸은 `src/facility-format.ts`가 "2시간 10,000원" 같은
+말(`feeText`)로 바꾸고, 홈페이지는 적재할 때 열 수 있는 주소로 정리합니다(대부분 시설별
+예약 페이지가 아니라 기관 예약 시스템·홈페이지 첫 화면). 모임 장소가 아닌 곳(주차장·매점 등)은 목적이 null이라 추천에는
+안 나오고 검색으로만 찾습니다. 규칙을 바꾸면 `db:import-facilities`를 다시 돌립니다. 가까운 순서는 사용자의
+내 장소(`profiles.place_*`, 기본값 행신동)에서 하버사인 직선거리로 SQL에서 정렬합니다.
+내 장소는 `profile.updatePlace`로 시설 데이터의 시·군·구(·동)를 고르면 그 지역 시설들의
+평균 위치로 바뀝니다(`region` 라우터가 고를 수 있는 지역 목록을 줌). 홈 모임 목록은 내
+장소에서 20km 안의 시설에서 열리는 모임만 보여줍니다.
+
+**AI 추천:** `facility.recommend`가 목적·종목·인원에 맞는 가까운 후보 12곳을 뽑아
+Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 구조화 출력(JSON)으로
+최대 3곳과 이유를 받습니다(`src/recommend.ts`). 응답에서 후보에 없는 id는 버려서 AI가
+없는 시설을 지어낼 수 없습니다. 사용자가 쓴 모임 글은 따옴표 안 자료로만 프롬프트에
+넣습니다. Gemini가 실패하거나 형식이 틀리면 `AI_UNAVAILABLE`(503)이고, 웹은 거리순 추천을
+그대로 씁니다. AI 클라이언트는 `AppDeps.ai`로 주입하고 테스트는 `fakeAi`를 씁니다.
+
+**채팅:** 대화방은 모임 하나 × 참여하려는 사람 하나(`chat_rooms`)이고, 방에 속한 두 사람
+(그 사람과 모임장)만 볼 수 있습니다(`loadRoom`). 실시간은 Supabase Realtime의
+`postgres_changes`로, 웹이 "새 메시지 있음" 신호만 받고 내용은 API로 다시 읽습니다.
+그래서 `chat_messages`에만 authenticated 읽기 권한과 "방 참여자만" RLS 정책을 둡니다
+(migrations 0010, 0011). 다른 테이블은 권한·정책이 없어 브라우저 키로 읽을 수 없습니다.
+채팅 사진은 API가 받아(`chat.sendImage`, 10MB 이하 사진만) Supabase Storage의 비공개
+`chat-images` 버킷에 `<방 id>/<uuid>.<확장자>`로 올리고, 보여줄 때 하루짜리 서명된 주소를
+만듭니다(`src/storage.ts`, 주입: `AppDeps.storage`, 테스트: `fakeStorage`). 버킷은
+`bun run db:setup-storage`가 만듭니다.
+
+**기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
+별점 1~5와 한 줄 글이고, 방문 기록에 있는 시설에만 남길 수 있습니다(아니면
+`NOT_VISITED`, 403). `record.createReview`는 확인 전에 끝난 모임을 먼저 방문 기록으로 옮깁니다.
+
+**인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
+보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면
+`migrations/0001_auth_profile_trigger.sql`의 트리거가 `profiles`(닉네임)를 만듭니다.
+작성자·모임장·기록 주인은 모두 `profiles.id`(= auth 사용자 id)로 이어집니다.
+
+테스트는 `test/client.ts`의 `clientAs(userId)`(그 사람으로 로그인한 타입 있는
+클라이언트), `createUser(nickname)`(가입과 같은 경로로 사용자 생성), `db`(데이터를
+직접 넣을 때)를 씁니다. 테스트에서는 Bearer 값이 그대로 사용자 id입니다.
+
+**배포:** 루트의 `scripts/vercel-output.ts`가 `src/index.ts`를 파일 하나(`index.mjs`)로
+묶어 Vercel Node 함수(서울 `icn1`, 최대 30초)로 만듭니다. 함수 인스턴스 하나가 요청 사이에
+DB 연결 묶음을 재사용합니다. 시크릿은 로컬 `.dev.vars`, 배포는 Vercel 프로젝트의
+Environment Variables입니다. 이름을 더하면 `src/env.ts`의 스키마와 이 문서를 고치세요.
 
 ## 규칙
 
 - **계약 우선.** Hono에 라우트를 직접 추가하지 마세요. `packages/contract`에
-  프로시저를 추가한 뒤 `os.<namespace>.<name>.handler(...)`로 구현합니다.
-  핸들러의 입출력 타입은 계약에서 옵니다.
+  프로시저를 추가한 뒤 `authed.<namespace>.<name>.handler(...)`로 구현합니다
+  (로그인 없이 열어야 하는 것만 `os`). 핸들러의 입출력 타입은 계약에서 옵니다.
+- **내 것만.** 사람에 딸린 데이터는 항상 `context.userId`로 거릅니다. 남의 것에
+  접근하면 존재를 드러내지 않게 `NOT_FOUND`로 답합니다.
 - **에러:** 예상되는 실패는 계약에 선언하고(`.errors({ NOT_FOUND: ... })`)
   `errors.NOT_FOUND()`로 던집니다. 그냥 `throw new Error()`는 500이 되고
   로그에 남습니다.
 - **DB 변경:** `src/db/schema.ts` 수정 → `bun run db:generate` →
-  `migrations/`의 SQL 검토 → `bun run db:migrate`. 이미 적용된 마이그레이션은
-  절대 수정하지 말고 새로 생성하세요.
-- **바인딩:** `wrangler.jsonc`를 바꾼 뒤에는 `bun run cf-typegen`으로
-  `worker-configuration.d.ts`(전역 `Env` 타입)를 다시 생성합니다. 이 파일은
-  직접 수정하지 마세요.
-- **테스트:** 새 프로시저마다 `test/`에 테스트를 추가하고, 샘플 테스트처럼
-  타입이 있는 oRPC 클라이언트로 호출합니다. 실행마다 모든 마이그레이션이
-  적용된 새 D1을 받습니다.
-- 로컬 D1 상태는 `.wrangler/`(gitignore 대상)에 있습니다. 초기화하려면 삭제한
-  뒤 루트에서 `bun run db:migrate && bun run db:seed`를 실행하세요.
+  `migrations/`의 SQL 검토 → `bun run db:migrate`(Supabase에 바로 적용). 이미 적용된
+  마이그레이션은 절대 수정하지 말고 새로 생성하세요. 함수·트리거처럼 스키마로
+  표현할 수 없는 것은 `bunx drizzle-kit generate --custom --name <이름>`.
+  새 테이블은 `.enableRLS()`를 붙입니다.
+- **인덱스와 CHECK:** Postgres는 외래키에 인덱스를 만들지 않습니다. 새 조회가 어떤 칸으로
+  거르거나 정렬하면(`where`, `orderBy`, 조인 키) `schema.ts`에 `index()`를 함께 추가합니다.
+  계약의 enum·범위 규칙(카테고리, 정원 2~20, 별점 1~5, 끝 > 시작)은 `check()`로 DB에도
+  걸어 둡니다. enum은 `oneOf(column, xxxSchema.options)`로 계약에서 값을 가져오므로,
+  계약에 값을 더하면 `db:generate`가 검사를 바꾸는 마이그레이션을 만듭니다.
+- **기존 행이 있는 테이블에 NOT NULL 칸 추가:** 생성된 SQL을 적용 전에 고쳐
+  `DEFAULT <값>`으로 채운 뒤 `DROP DEFAULT`합니다(예: `migrations/0015`).
+- **외부 서비스는 주입.** 새 외부 서비스는 `AppDeps`에 넣고 `src/server.ts`에서
+  조립합니다. 핸들러에서 `process.env`를 읽거나 클라이언트를 직접 만들지 마세요
+  (테스트에서 가짜로 바꿀 수 없게 됩니다).
+- **테스트:** 새 프로시저마다 `test/`에 테스트를 추가하고 `clientAs(...)`로
+  호출합니다. 테스트 파일마다 모든 마이그레이션이 적용된 새 PGlite를 받습니다.
+  다른 사람으로는 안 되는 경우(권한)도 함께 테스트합니다.

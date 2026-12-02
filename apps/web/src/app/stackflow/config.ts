@@ -9,9 +9,13 @@ declare module "@stackflow/config" {
 	interface Register {
 		HomePage: Record<string, never>;
 		CommunityPage: Record<string, never>;
+		PostCreatePage: Record<string, never>;
+		PostDetailPage: { postId: string };
 		RecordsPage: Record<string, never>;
 		PartyCreatePage: Record<string, never>;
-		ChatPage: { partyId: string };
+		PartyDetailPage: { partyId: string };
+		ChatListPage: Record<string, never>;
+		ChatPage: { roomId: string };
 	}
 }
 
@@ -19,9 +23,13 @@ export const config = defineConfig({
 	activities: [
 		{ name: "HomePage", route: "/" },
 		{ name: "CommunityPage", route: "/community" },
+		{ name: "PostCreatePage", route: "/posts/new" },
+		{ name: "PostDetailPage", route: "/posts/:postId" },
 		{ name: "RecordsPage", route: "/records" },
 		{ name: "PartyCreatePage", route: "/parties/new" },
-		{ name: "ChatPage", route: "/parties/:partyId/chat" },
+		{ name: "PartyDetailPage", route: "/parties/:partyId" },
+		{ name: "ChatListPage", route: "/chats" },
+		{ name: "ChatPage", route: "/chats/:roomId" },
 	],
 	initialActivity: () => "HomePage",
 	transitionDuration: 350,

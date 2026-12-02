@@ -4,7 +4,9 @@ import { chatContract } from "./chat";
 import { facilityContract } from "./facility";
 import { partyContract } from "./party";
 import { postContract } from "./post";
+import { profileContract } from "./profile";
 import { recordContract } from "./record";
+import { regionContract } from "./region";
 
 /**
  * The single source of truth for the API: every procedure's path, input and
@@ -15,8 +17,10 @@ export const contract = {
 	health: oc
 		.route({ method: "GET", path: "/health", summary: "Health check", tags: ["system"] })
 		.output(z.object({ status: z.literal("ok") })),
+	profile: profileContract,
 	party: partyContract,
 	facility: facilityContract,
+	region: regionContract,
 	post: postContract,
 	record: recordContract,
 	chat: chatContract,
@@ -24,22 +28,47 @@ export const contract = {
 
 export type Contract = typeof contract;
 export {
+	newPasswordInputSchema,
+	nicknameSchema,
+	passwordResetInputSchema,
+	signInInputSchema,
+	signUpInputSchema,
+} from "./auth";
+export {
+	appointmentInputSchema,
+	appointmentSchema,
 	type ChatMessage,
 	type ChatRoom,
+	type ChatRoomSummary,
+	chatImageInputSchema,
 	chatMessageSchema,
 	chatRoomSchema,
 	chatSendInputSchema,
+	MAX_CHAT_IMAGE_BYTES,
 } from "./chat";
 export { type Facility, facilitySchema } from "./facility";
 export {
 	type Party,
 	type PartyCategory,
 	type PartyCreateInput,
+	type PartyDetail,
 	partyCategorySchema,
 	partyCreateInputSchema,
 	partySchema,
+	type Sport,
+	sportSchema,
 } from "./party";
-export { type Post, type PostCategory, postCategorySchema, postSchema } from "./post";
+export {
+	type Comment,
+	commentCreateInputSchema,
+	commentSchema,
+	type Post,
+	type PostCategory,
+	postCategorySchema,
+	postCreateInputSchema,
+	postSchema,
+} from "./post";
+export { type Profile, profileSchema } from "./profile";
 export {
 	type RecordOverview,
 	type Review,
@@ -49,3 +78,4 @@ export {
 	type Visit,
 	visitSchema,
 } from "./record";
+export { placeUpdateInputSchema } from "./region";

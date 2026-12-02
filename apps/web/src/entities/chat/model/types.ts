@@ -1,1 +1,1 @@
-export type { ChatMessage, ChatRoom } from "@app/contract";
+export type { ChatMessage, ChatRoom, ChatRoomSummary } from "@app/contract";

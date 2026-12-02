@@ -1,3 +1,4 @@
+import { facilitySummary } from "../model/summary";
 import type { Facility } from "../model/types";
 
 type FacilityOptionProps = {
@@ -22,8 +23,11 @@ export function FacilityOption({ facility, name, selected, onSelect }: FacilityO
 			/>
 			<span className="text-sm leading-5 font-bold">{facility.name}</span>
 			<span className="text-xs leading-[17px] text-muted-foreground">
-				{[facility.area, facility.access, facility.feature].filter(Boolean).join(" · ")}
+				{[facility.area, facility.access, facility.type !== "기타" && facility.type]
+					.filter(Boolean)
+					.join(" · ")}
 			</span>
+			<span className="text-xs leading-[17px] text-foreground/70">{facilitySummary(facility)}</span>
 		</label>
 	);
 }

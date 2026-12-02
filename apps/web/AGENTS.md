@@ -3,8 +3,15 @@
 Feature-Sliced Design으로 구성한 Vite + React 19 SPA입니다. 레이어와 import
 규칙은 [`ARCHITECTURE.md`](ARCHITECTURE.md), 세그먼트는 각 레이어의
 `README.md`에 있습니다. 헬퍼를 쓰기 전에 [`LIBRARIES.md`](LIBRARIES.md)를
-확인하세요.
+확인하세요. 화면을 그리거나 고치기 전에 [`DESIGN.md`](DESIGN.md)(색, 글자,
+간격, 컴포넌트 규칙)를 읽으세요.
 
+- **로그인**은 Supabase Auth(이메일)입니다. `app/providers/session-gate.tsx`가
+  로그인 전에는 `pages/auth`를, 로그인 후에는 Stackflow를 보여줍니다. 세션 상태와
+  내 id는 `entities/session`(`useSessionStore`, `useMyId`, `useMeQuery`)에서 읽습니다.
+  `supabase` 클라이언트는 인증과 채팅 실시간 신호(`entities/chat`의 `useChatRealtime`)에만
+  쓰고, 앱 데이터는 항상 `orpc`로 API를 거칩니다(`shared/api/client.ts`가 토큰을 붙임).
+  Realtime으로 받은 내용을 화면에 직접 쓰지 말고 쿼리를 다시 불러오세요.
 - **화면**은 Stackflow 액티비티입니다. `pages` 슬라이스로 만들고
   `src/app/stackflow/`에 등록합니다(`src/app/README.md` 참고).
 - **데이터**는 `src/shared/api`의 `orpc`로 API에서 가져옵니다:
@@ -22,5 +29,5 @@ Feature-Sliced Design으로 구성한 Vite + React 19 SPA입니다. 레이어와
 - **UI** 프리미티브는 `src/shared/ui`(Base UI 기반 shadcn)에 있습니다. 이
   디렉터리에서 `bunx shadcn@latest add <component>`로 추가하세요.
   `components.json`이 이미 `shared/ui`와 `shared/lib`를 가리킵니다.
-- `/api`는 `bun run dev` 중에는 API로 프록시되고, 프로덕션에서는 같은 Worker가
-  제공하므로 API base URL을 설정할 필요가 없습니다.
+- `/api`는 `bun run dev` 중에는 API로 프록시되고, 프로덕션에서는 Vercel이 같은
+  주소의 `/api/*`를 API 함수로 보내므로 API base URL을 설정할 필요가 없습니다.

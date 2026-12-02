@@ -1,16 +1,29 @@
 import type { ActivityComponentType } from "@stackflow/react";
 import { type RecordOverview, useRecordOverviewQuery, VisitRow } from "@/entities/record";
+import { useMeQuery } from "@/entities/session";
+import { SignOutButton } from "@/features/auth/sign-out";
 import { ReviewForm } from "@/features/record/review";
 import { Skeleton } from "@/shared/ui";
 import { TabLayout } from "@/widgets/tab-layout";
 
 export const RecordsPage: ActivityComponentType<"RecordsPage"> = () => {
 	const { data, isPending, isError } = useRecordOverviewQuery();
+	const me = useMeQuery();
 
 	return (
 		<TabLayout current="RecordsPage">
 			<div className="-mx-1 flex flex-col gap-5">
-				<h1 className="text-xl leading-[29px] font-bold text-primary">기록</h1>
+				<header className="flex items-center justify-between">
+					<div className="flex items-baseline gap-2">
+						<h1 className="text-xl leading-[29px] font-bold text-primary">기록</h1>
+						{me.data && (
+							<span className="text-[13px] leading-[18px] text-muted-foreground">
+								{me.data.nickname}님
+							</span>
+						)}
+					</div>
+					<SignOutButton />
+				</header>
 				{isPending ? (
 					<>
 						<Skeleton className="h-[77px] rounded-2xl bg-card" />

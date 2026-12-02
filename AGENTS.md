@@ -25,9 +25,16 @@ AI 에이전트가 코드 대부분을 작성하는 환경에서 빠르게 만�
 
 ```
 apps/web/            Vite + React 19 SPA (Stackflow, TanStack Query, shadcn, FSD)
-apps/api/            Cloudflare Workers 위의 Hono, oRPC 라우터, Drizzle + D1
+apps/api/            Node(Vercel 함수) 위의 Hono, oRPC 라우터, Drizzle + Supabase Postgres
 packages/contract/   web과 api가 공유하는 zod 스키마 + oRPC 계약
+scripts/             저장소 단위 스크립트(커밋 메시지 검사, Vercel 배포 묶음)
 ```
+
+**배포는 Vercel 프로젝트 하나**입니다. `vercel.json`이 `bun run vercel-build`를
+부르고, `scripts/vercel-output.ts`가 Build Output API 형식으로 웹 빌드(정적 파일)와
+`apps/api`를 묶은 Node 함수 하나(서울 리전 `icn1`)를 `.vercel/output`에 만듭니다.
+`/api/*`는 함수로, 나머지는 정적 파일(없으면 `index.html`)로 갑니다. 그래서 웹은
+어디서든 같은 주소의 `/api`를 부릅니다.
 
 필요하면 `apps/*`나 `packages/*` 아래에 추가하세요(워크스페이스와 Turborepo가
 자동으로 인식합니다). 각각 옆에 `AGENTS.md`를 두고, `CLAUDE.md`에는
@@ -41,17 +48,35 @@ packages/contract/   web과 api가 공유하는 zod 스키마 + oRPC 계약
 ## 명령어 (저장소 루트에서 실행)
 
 ```bash
-bun run setup        # 최초 1회: 설치 + 로컬 DB 마이그레이션 + 시드 데이터
+bun run setup        # 최초 1회: 설치 + Supabase 마이그레이션 + 시드 데이터 (비밀값 파일 먼저, 아래 참고)
 bun run dev          # web :3000, api :8787 (web이 /api를 api로 프록시)
 bun run check        # lint + typecheck + arch:lint + test + knip. 완료라고 말하기 전에 실행
-bun run build        # web 빌드 후, 그것을 포함한 api dry-run 번들
-bun run deploy       # build → wrangler deploy → 원격 D1 마이그레이션 (`wrangler login` 필요)
+bun run build        # web 빌드(타입체크 포함)
+bun run vercel-build # web 빌드 + .vercel/output 묶음 (Vercel이 배포 때 부름, 로컬 확인용)
 bun run lint:fix     # 포맷/import 순서 자동 수정
 bun run db:generate  # apps/api/src/db/schema.ts 변경으로부터 SQL 마이그레이션 생성
-bun run db:migrate   # 로컬 D1에 마이그레이션 적용
-bun run db:seed      # 로컬 D1에 데모 데이터 (재)삽입
+bun run db:migrate   # Supabase에 마이그레이션 적용
+bun run db:setup-storage      # 채팅 사진용 비공개 Storage 버킷 만들기
+bun run db:import-facilities  # 공공시설 엑셀(apps/api/data)을 Supabase에 적재
+bun run db:seed      # Supabase에 데모 사용자·데이터 (재)삽입 (시설 적재 후)
 bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-case | group/name>
 ```
+
+### 비밀값 파일 (git에 올리지 않음)
+
+- `apps/api/.dev.vars`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`(트랜잭션
+  풀러 6543), `DIRECT_DATABASE_URL`(세션 풀러 5432, 마이그레이션·시드용),
+  `GEMINI_API_KEY`. API가 읽는 이름은 `apps/api/src/env.ts`의 스키마에 있으니, 더하면
+  거기도 고치세요.
+- `apps/web/.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+  브라우저에 노출되므로 publishable 키만 둡니다.
+
+배포할 때는 같은 값을 Vercel 프로젝트의 Environment Variables에 넣습니다
+(`DIRECT_DATABASE_URL`은 로컬 스크립트용이라 필요 없음). `VITE_*`는 빌드 때 웹에
+박히므로 바꾼 뒤에는 다시 배포해야 합니다.
+
+DB는 로컬이 아니라 **Supabase 프로젝트 하나**입니다. `db:migrate`, `db:seed`는 그
+프로젝트에 바로 적용됩니다. 데모 계정은 `demo@toget.dev` / `toget-demo-1234`입니다.
 
 `bun run check`는 pre-commit 훅과 같은 검사를 저장소 전체에 대해 실행합니다.
 통과할지 추측하지 말고, 사소하지 않은 변경 후에는 실행하세요. `bun run dev`
@@ -78,11 +103,18 @@ bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-cas
 훅이 실패하면 보고된 문제를 고치고 다시 커밋하세요. `--no-verify`로 우회하지
 마세요.
 
+## 설치 방식
+
+`bunfig.toml`의 `linker = "hoisted"`를 지우거나 `isolated`로 바꾸지 마세요. isolated
+방식에서는 Vite 8이 React·React Query를 두 벌 묶어서 화면이 "Invalid hook call",
+"No QueryClient set"으로 깨집니다. 설치 방식을 바꾼 뒤에는 모든 `node_modules`와
+`apps/web/node_modules/.vite`를 지우고 `bun install`부터 다시 하세요.
+
 ## 알아둘 lint 규칙
 
 - `apps/*/src/**`와 `packages/*/src/**`는 **named export만** 쓰고
-  (`noDefaultExport`) **파일명은 kebab-case**입니다. 유일한 예외는 Workers
-  런타임이 default export를 요구하는 `apps/api/src/index.ts`입니다.
+  (`noDefaultExport`) **파일명은 kebab-case**입니다. 유일한 예외는 Vercel
+  함수 진입점이라 default export(Node 요청 처리기)가 필요한 `apps/api/src/index.ts`입니다.
 - `knip`은 미사용 파일과 의존성이 있으면 실패합니다. 미사용 export는 경고일
   뿐이고, "Remove from ignoreDependencies" 설정 힌트도 실패가 아닙니다.
 

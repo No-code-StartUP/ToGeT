@@ -3,35 +3,37 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
-		"dev": "bun run ensure-assets && wrangler d1 migrations apply DB --local && wrangler dev --port 8787",
-		"build": "wrangler deploy --dry-run --outdir dist",
+		"dev": "bun --watch --env-file=.dev.vars src/dev.ts",
 		"typecheck": "tsc --noEmit",
-		"test": "bun run ensure-assets && vitest run --passWithNoTests",
-		"cf-typegen": "wrangler types",
+		"test": "vitest run --passWithNoTests",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate": "wrangler d1 migrations apply DB --local",
-		"db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-		"db:seed": "wrangler d1 execute DB --local --file seed.sql",
-		"db:studio": "drizzle-kit studio",
-		"ensure-assets": "mkdir -p ../web/dist",
-		"deploy": "wrangler deploy && wrangler d1 migrations apply DB --remote"
+		"db:migrate": "drizzle-kit migrate",
+		"db:import-facilities": "bun --env-file=.dev.vars scripts/import-facilities.ts",
+		"db:setup-storage": "bun --env-file=.dev.vars scripts/setup-storage.ts",
+		"db:seed": "bun --env-file=.dev.vars scripts/seed.ts",
+		"db:studio": "drizzle-kit studio"
 	},
 	"dependencies": {
 		"@app/contract": "workspace:*",
+		"@hono/node-server": "^2.1.11",
 		"@orpc/openapi": "^1.15.5",
 		"@orpc/server": "^1.15.5",
 		"@orpc/zod": "^1.15.5",
+		"@supabase/supabase-js": "^2.119.2",
 		"drizzle-orm": "^0.45.4",
 		"hono": "^4.13.13",
+		"jose": "^6.2.18",
+		"postgres": "^4.2.0",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-plugin": "^1.4.0",
+		"@electric-sql/pglite": "^0.6.1",
 		"@orpc/client": "^1.15.5",
 		"@orpc/contract": "^1.15.5",
+		"@types/node": "^26.6.11",
 		"drizzle-kit": "^0.31.11",
 		"typescript": "^7.0.2",
 		"vitest": "^5.0.3",
-		"wrangler": "^4.149.0"
+		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	}
 }

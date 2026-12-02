@@ -10,7 +10,8 @@
 		"build": {
 			"dependsOn": ["^build"],
 			"inputs": ["$TURBO_DEFAULT$", ".env*"],
-			"outputs": ["dist/**"]
+			"outputs": ["dist/**"],
+			"env": ["VITE_*"]
 		},
 		"typecheck": {
 			"dependsOn": ["^typecheck"]
@@ -18,14 +19,6 @@
 		"arch:lint": {},
 		"test": {
 			"dependsOn": ["^build"]
-		},
-		"@app/api#build": {
-			"dependsOn": ["^build", "@app/web#build"],
-			"outputs": ["dist/**"]
-		},
-		"deploy": {
-			"dependsOn": ["build"],
-			"cache": false
 		}
 	}
 }

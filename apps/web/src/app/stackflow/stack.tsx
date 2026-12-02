@@ -3,9 +3,13 @@ import { historySyncPlugin } from "@stackflow/plugin-history-sync";
 import { basicRendererPlugin } from "@stackflow/plugin-renderer-basic";
 import { stackflow } from "@stackflow/react";
 import { ChatPage } from "@/pages/chat";
+import { ChatListPage } from "@/pages/chat-list";
 import { CommunityPage } from "@/pages/community";
 import { HomePage } from "@/pages/home";
 import { PartyCreatePage } from "@/pages/party-create";
+import { PartyDetailPage } from "@/pages/party-detail";
+import { PostCreatePage } from "@/pages/post-create";
+import { PostDetailPage } from "@/pages/post-detail";
 import { RecordsPage } from "@/pages/records";
 import { config } from "./config";
 
@@ -16,7 +20,11 @@ export const { Stack } = stackflow({
 		CommunityPage,
 		RecordsPage,
 		PartyCreatePage,
+		PartyDetailPage,
+		PostCreatePage,
+		PostDetailPage,
 		ChatPage,
+		ChatListPage,
 	},
 	plugins: [
 		basicRendererPlugin(),

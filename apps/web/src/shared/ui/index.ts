@@ -47,6 +47,7 @@ export {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "./dropdown-menu";
+export { ErrorText, Field, fieldInputClass } from "./field";
 // Figma에서 내보낸 브랜드 로고와 아이콘(URL). `<img src={...} width height>`로 씁니다.
 export { default as circlePlusIcon } from "./icons/circle-plus.svg";
 export { default as locationStarIcon } from "./icons/location-star.svg";

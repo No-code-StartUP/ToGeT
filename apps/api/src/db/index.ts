@@ -1,9 +1,18 @@
-import { drizzle } from "drizzle-orm/d1";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import * as schema from "./schema";
 
-export function createDb(d1: D1Database) {
-	return drizzle(d1, { schema });
+/** 드라이버(postgres.js, 테스트의 PGlite)와 상관없이 쓰는 DB 타입. */
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+/**
+ * Supabase Postgres 연결. 서버 프로세스(Vercel 함수 인스턴스) 하나가 작은 연결 묶음을
+ * 재사용합니다. 트랜잭션 풀러(6543)라서 prepared statement는 끕니다.
+ */
+export function createDb(url: string): Db {
+	const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20 });
+	return drizzle(client, { schema });
 }
 
-export type Db = ReturnType<typeof createDb>;
 export { schema };

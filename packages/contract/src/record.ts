@@ -13,10 +13,15 @@ export const visitSchema = z.object({
 
 export type Visit = z.infer<typeof visitSchema>;
 
-/** 별점 대신 남기는 시설의 흔적. */
+/** 다녀온 시설에 남기는 별점(1~5)과 한 줄 흔적. */
 export const reviewSchema = z.object({
 	id: z.string(),
 	facilityId: z.string(),
+	rating: z
+		.number({ message: "별점을 골라주세요" })
+		.int()
+		.min(1, "별점을 골라주세요")
+		.max(5, "별점은 5점까지예요"),
 	body: z
 		.string()
 		.trim()
@@ -39,7 +44,11 @@ export const recordOverviewSchema = z.object({
 
 export type RecordOverview = z.infer<typeof recordOverviewSchema>;
 
-export const reviewCreateInputSchema = reviewSchema.pick({ facilityId: true, body: true });
+export const reviewCreateInputSchema = reviewSchema.pick({
+	facilityId: true,
+	rating: true,
+	body: true,
+});
 
 export const recordContract = {
 	overview: oc
@@ -52,7 +61,8 @@ export const recordContract = {
 			summary: "Leave a review",
 			tags: ["records"],
 		})
-		.errors({ NOT_FOUND: { message: "Facility not found" } })
+		// 방문 기록(visits)에 없는 시설에는 후기를 남길 수 없습니다. 없는 시설도 같은 오류입니다.
+		.errors({ NOT_VISITED: { status: 403, message: "Visit the facility before reviewing it" } })
 		.input(reviewCreateInputSchema)
 		.output(reviewSchema),
 };
