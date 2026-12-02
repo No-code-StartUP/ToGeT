@@ -14,7 +14,7 @@ export function PartyCard({ party }: { party: Party }) {
 					{party.hostName} · {dayjs(party.createdAt).fromNow()}
 				</span>
 			</div>
-			<h3 className="text-[17px] leading-6 font-bold">{party.title}</h3>
+			<h3 className="text-[17px] leading-6 font-bold [overflow-wrap:anywhere]">{party.title}</h3>
 			<p className="text-xs leading-[17px] text-muted-foreground">
 				{formatPartySchedule(party)} · {party.place}
 			</p>

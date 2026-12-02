@@ -67,12 +67,12 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 					</span>
 					<span className="text-muted-foreground">{partyCategoryLabels[party.category]}</span>
 				</div>
-				<h2 className="text-xl leading-[29px] font-bold">{party.title}</h2>
+				<h2 className="text-xl leading-[29px] font-bold [overflow-wrap:anywhere]">{party.title}</h2>
 				<p className="text-[13px] leading-[18px] text-muted-foreground">
 					{formatPartySchedule(party)} · {party.place}
 				</p>
 				{party.description && (
-					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep">
+					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
 						{party.description}
 					</p>
 				)}
