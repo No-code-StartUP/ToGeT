@@ -82,6 +82,65 @@ async function noteInRoom(db: Db, partyId: string, guestId: string, hostId: stri
 	await db.insert(chatMessages).values({ roomId, senderId: hostId, body });
 }
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type JoinOutcome =
+	| "joined"
+	| "requested"
+	| "already"
+	| "NOT_FOUND"
+	| "OWN_PARTY"
+	| "FULL"
+	| "REJECTED";
+
+/**
+ * 참여(바로 참여) 또는 신청(승인제). 모임 행을 잠가서 마지막 자리를 두 사람이 동시에
+ * 가져가지 못하게 합니다. 실패는 계약의 에러 이름으로 돌려줍니다.
+ */
+async function joinOrRequest(
+	tx: Tx,
+	partyId: string,
+	userId: string,
+	message: string,
+): Promise<JoinOutcome> {
+	const [party] = await tx
+		.select({
+			hostId: parties.hostId,
+			memberCount: parties.memberCount,
+			capacity: parties.capacity,
+			joinMode: parties.joinMode,
+		})
+		.from(parties)
+		.where(eq(parties.id, partyId))
+		.for("update");
+	if (!party) return "NOT_FOUND";
+	if (party.hostId === userId) return "OWN_PARTY";
+	const [[member], [request]] = await Promise.all([
+		tx
+			.select({ userId: partyMembers.userId })
+			.from(partyMembers)
+			.where(and(eq(partyMembers.partyId, partyId), eq(partyMembers.userId, userId))),
+		tx
+			.select({ status: partyRequests.status })
+			.from(partyRequests)
+			.where(and(eq(partyRequests.partyId, partyId), eq(partyRequests.userId, userId))),
+	]);
+	if (member) return "already";
+	if (request?.status === "rejected") return "REJECTED";
+	if (request) return "already";
+	if (party.memberCount >= party.capacity) return "FULL";
+
+	if (party.joinMode === "approval") {
+		await tx.insert(partyRequests).values({ partyId, userId, message });
+		return "requested";
+	}
+	await tx.insert(partyMembers).values({ partyId, userId });
+	await tx
+		.update(parties)
+		.set({ memberCount: sql`${parties.memberCount} + 1` })
+		.where(eq(parties.id, partyId));
+	return "joined";
+}
+
 export const partyRouter = {
 	/** 내 장소에서 가까운(시설이 20km 안) 모임만. 정렬은 `sort`. */
 	list: authed.party.list.handler(async ({ context, input }) => {
@@ -117,50 +176,14 @@ export const partyRouter = {
 
 	join: authed.party.join.handler(async ({ context, input, errors }) => {
 		const { db, userId } = context;
-		const requested = await db.transaction(async (tx) => {
-			// 모임 행을 잠가서 마지막 자리를 두 사람이 동시에 가져가지 못하게 합니다.
-			const [party] = await tx
-				.select({
-					hostId: parties.hostId,
-					memberCount: parties.memberCount,
-					capacity: parties.capacity,
-					joinMode: parties.joinMode,
-				})
-				.from(parties)
-				.where(eq(parties.id, input.id))
-				.for("update");
-			if (!party) throw errors.NOT_FOUND();
-			if (party.hostId === userId) throw errors.OWN_PARTY();
-			const [already] = await tx
-				.select({ userId: partyMembers.userId })
-				.from(partyMembers)
-				.where(and(eq(partyMembers.partyId, input.id), eq(partyMembers.userId, userId)));
-			if (already) return false;
-
-			if (party.joinMode === "approval") {
-				const [request] = await tx
-					.select({ status: partyRequests.status })
-					.from(partyRequests)
-					.where(and(eq(partyRequests.partyId, input.id), eq(partyRequests.userId, userId)));
-				if (request?.status === "rejected") throw errors.REJECTED();
-				if (request) return false;
-				if (party.memberCount >= party.capacity) throw errors.FULL();
-				await tx
-					.insert(partyRequests)
-					.values({ partyId: input.id, userId, message: input.message });
-				return true;
-			}
-
-			if (party.memberCount >= party.capacity) throw errors.FULL();
-			await tx.insert(partyMembers).values({ partyId: input.id, userId });
-			await tx
-				.update(parties)
-				.set({ memberCount: sql`${parties.memberCount} + 1` })
-				.where(eq(parties.id, input.id));
-			return false;
-		});
+		const outcome = await db.transaction((tx) =>
+			joinOrRequest(tx, input.id, userId, input.message),
+		);
+		if (outcome !== "joined" && outcome !== "requested" && outcome !== "already") {
+			throw errors[outcome]();
+		}
 		// 신청하면 모임장과 대화방이 열리고, 한마디가 있으면 첫 메시지로 갑니다.
-		if (requested) {
+		if (outcome === "requested") {
 			const roomId = await ensureChatRoom(db, input.id, userId);
 			if (input.message) {
 				await db.insert(chatMessages).values({ roomId, senderId: userId, body: input.message });
