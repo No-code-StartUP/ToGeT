@@ -42,6 +42,10 @@ export const commentCreateInputSchema = commentSchema
 	.pick({ body: true })
 	.extend({ postId: z.string() });
 
+/** 글 목록 정렬. latest: 새 글 순, likes: 공감 많은 순, comments: 댓글 많은 순. */
+export const postSortSchema = z.enum(["latest", "likes", "comments"]);
+export type PostSort = z.infer<typeof postSortSchema>;
+
 const postNotFound = { NOT_FOUND: { message: "Post not found" } };
 
 export const postContract = {
@@ -52,6 +56,7 @@ export const postContract = {
 				category: postCategorySchema.optional(),
 				/** 제목이나 본문에 들어간 글자. */
 				query: z.string().trim().max(50).optional(),
+				sort: postSortSchema.default("latest"),
 			}),
 		)
 		.output(z.array(postSchema)),

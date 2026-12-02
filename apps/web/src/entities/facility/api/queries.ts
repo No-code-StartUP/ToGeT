@@ -1,4 +1,4 @@
-import type { PartyCategory, Sport } from "@app/contract";
+import type { FacilitySort, PartyCategory, Sport } from "@app/contract";
 import { useQuery } from "@tanstack/react-query";
 import { orpc } from "@/shared/api";
 
@@ -8,7 +8,7 @@ import { orpc } from "@/shared/api";
  */
 export function useFacilitiesQuery(
 	category: PartyCategory | undefined,
-	options: { sport?: Sport; minCapacity?: number } = {},
+	options: { sport?: Sport; minCapacity?: number; sort?: FacilitySort } = {},
 ) {
 	return useQuery({
 		...orpc.facility.list.queryOptions({ input: { category, limit: 5, ...options } }),

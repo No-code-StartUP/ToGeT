@@ -50,6 +50,17 @@ export const partyRouter = {
 	list: authed.party.list.handler(async ({ context, input }) => {
 		const place = await myPlace(context.db, context.userId);
 		const distance = distanceMetersSql(facilities.lat, facilities.lng, place);
+		const order = {
+			latest: [desc(parties.createdAt)],
+			// 장소 없는 모임은 맨 뒤.
+			nearby: [sql`${distance} asc nulls last`, desc(parties.createdAt)],
+			// 다가오는 모임을 가까운 일정부터, 지난 모임은 그 뒤에 최근 것부터.
+			soonest: [
+				sql`${parties.endsAt} < now()`,
+				sql`case when ${parties.endsAt} >= now() then ${parties.startsAt} end asc`,
+				desc(parties.startsAt),
+			],
+		}[input.sort];
 		return selectParties(context.db)
 			.leftJoin(facilities, eq(parties.facilityId, facilities.id))
 			.where(
@@ -58,7 +69,7 @@ export const partyRouter = {
 					or(isNull(parties.facilityId), lte(distance, NEARBY_METERS)),
 				),
 			)
-			.orderBy(desc(parties.createdAt));
+			.orderBy(...order);
 	}),
 
 	get: authed.party.get.handler(async ({ context, input, errors }) => {

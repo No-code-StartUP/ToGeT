@@ -9,6 +9,8 @@ import {
 	type Facility,
 	FacilityInfo,
 	FacilityOption,
+	type FacilitySort,
+	facilitySortLabels,
 	sportLabels,
 	useFacilitiesQuery,
 } from "@/entities/facility";
@@ -23,7 +25,7 @@ import {
 	Field,
 	fieldInputClass,
 	Skeleton,
-	SortLabel,
+	SortMenu,
 	sparkleIcon,
 	Textarea,
 } from "@/shared/ui";
@@ -72,6 +74,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 	const category = watch("category");
 	const facilityId = watch("facilityId");
 	const [sport, setSport] = useState<Sport>();
+	const [facilitySort, setFacilitySort] = useState<FacilitySort>("distance");
 	/** 사용자가 직접 누른 칩은 글을 고쳐도 바꾸지 않습니다. */
 	const [touched, setTouched] = useState({ category: false, sport: false });
 	const title = watch("title");
@@ -79,6 +82,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 	const capacity = watch("capacity");
 	const facilities = useFacilitiesQuery(category, {
 		sport: category === "sports" ? sport : undefined,
+		sort: facilitySort,
 		// 모집 인원보다 작은 곳은 빼고 추천합니다.
 		minCapacity: Number.isInteger(capacity) && capacity >= 2 ? capacity : undefined,
 	});
@@ -226,7 +230,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 						<h2 id={`${ids}-facilities`} className="text-lg leading-[26px] font-bold">
 							이 모임에 맞는 공공시설
 						</h2>
-						<SortLabel />
+						<SortMenu value={facilitySort} labels={facilitySortLabels} onChange={setFacilitySort} />
 					</div>
 					{!category && !picked ? (
 						<p className="rounded-xl bg-card p-[13px] text-xs leading-[17px] text-muted-foreground">

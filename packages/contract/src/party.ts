@@ -75,12 +75,21 @@ export const partyDetailSchema = z.object({
 
 export type PartyDetail = z.infer<typeof partyDetailSchema>;
 
+/** 모임 목록 정렬. latest: 새로 올라온 순, nearby: 내 장소에서 가까운 순, soonest: 다가오는 일정 순(지난 모임은 뒤). */
+export const partySortSchema = z.enum(["latest", "nearby", "soonest"]);
+export type PartySort = z.infer<typeof partySortSchema>;
+
 const partyIdInput = z.object({ id: z.string() });
 
 export const partyContract = {
 	list: oc
 		.route({ method: "GET", path: "/parties", summary: "List parties", tags: ["parties"] })
-		.input(z.object({ category: partyCategorySchema.optional() }))
+		.input(
+			z.object({
+				category: partyCategorySchema.optional(),
+				sort: partySortSchema.default("latest"),
+			}),
+		)
 		.output(z.array(partySchema)),
 	create: oc
 		.route({ method: "POST", path: "/parties", summary: "Create a party", tags: ["parties"] })

@@ -11,7 +11,7 @@
   없는 프리미티브는 `ui/button.tsx` 패턴을 따름). Base UI는 Radix의 `asChild`가
   아니라 `render` prop으로 조합합니다:
   `<DialogTrigger render={<Button variant="ghost" />}>`.
-  `Chip`(필터·목적·태그 칩), `SortLabel`(거리순 ▼), `Field`/`fieldInputClass`
+  `Chip`(필터·목적·태그 칩), `SortMenu`(정렬 고르기 "최신순 ▼"), `Field`/`fieldInputClass`
   (폼 칸 묶음), `Button`의 `brand`·`secondary` 변형은 화면 여러 곳에서 쓰는 ToGeT
   공용 조각입니다(DESIGN.md 7장).
   Figma에서 내보낸 로고/아이콘 SVG는 `ui/icons/`에 두고 `ui/index.ts`에서 URL로

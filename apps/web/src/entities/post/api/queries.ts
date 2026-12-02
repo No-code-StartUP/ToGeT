@@ -1,8 +1,8 @@
-import type { PostCategory } from "@app/contract";
+import type { PostCategory, PostSort } from "@app/contract";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { orpc } from "@/shared/api";
 
-export function usePostsQuery(input: { category?: PostCategory; query?: string }) {
+export function usePostsQuery(input: { category?: PostCategory; query?: string; sort?: PostSort }) {
 	return useQuery({
 		...orpc.post.list.queryOptions({ input }),
 		// 검색어를 바꾸는 동안 이전 목록을 보여줘서 화면이 깜빡이지 않게 합니다.
