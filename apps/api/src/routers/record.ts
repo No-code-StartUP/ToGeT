@@ -90,10 +90,14 @@ export const recordRouter = {
 	}),
 
 	createReview: authed.record.createReview.handler(async ({ context, input, errors }) => {
-		const facility = await context.db.query.facilities.findFirst({
-			where: eq(facilities.id, input.facilityId),
-		});
-		if (!facility) throw errors.NOT_FOUND();
+		// 끝난 모임은 overview를 열 때 방문 기록이 되므로, 여기서도 먼저 옮겨 둡니다.
+		await recordFinishedParties(context.db, context.userId);
+		const [visited] = await context.db
+			.select({ id: visits.id })
+			.from(visits)
+			.where(and(eq(visits.userId, context.userId), eq(visits.facilityId, input.facilityId)))
+			.limit(1);
+		if (!visited) throw errors.NOT_VISITED();
 
 		const [review] = await context.db
 			.insert(reviews)
@@ -101,6 +105,7 @@ export const recordRouter = {
 			.returning({
 				id: reviews.id,
 				facilityId: reviews.facilityId,
+				rating: reviews.rating,
 				body: reviews.body,
 				createdAt: reviews.createdAt,
 			});

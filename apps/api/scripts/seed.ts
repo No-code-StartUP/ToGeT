@@ -257,6 +257,7 @@ const reviews: (typeof schema.reviews.$inferInsert)[] = [
 		id: "seed-review-1",
 		userId: meId,
 		facilityId: studyRoom.facilityId,
+		rating: 5,
 		body: "오전에는 자리가 넉넉해요. 콘센트는 창가 쪽에 있어요.",
 		createdAt: "2026-11-02T09:00:00.000Z",
 	},

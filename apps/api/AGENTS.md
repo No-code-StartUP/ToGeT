@@ -69,6 +69,10 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 만듭니다(`src/storage.ts`, 주입: `AppDeps.storage`, 테스트: `fakeStorage`). 버킷은
 `bun run db:setup-storage`가 만듭니다.
 
+**기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
+별점 1~5와 한 줄 글이고, 방문 기록에 있는 시설에만 남길 수 있습니다(아니면
+`NOT_VISITED`, 403). `record.createReview`는 확인 전에 끝난 모임을 먼저 방문 기록으로 옮깁니다.
+
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면
 `migrations/0001_auth_profile_trigger.sql`의 트리거가 `profiles`(닉네임)를 만듭니다.
@@ -98,6 +102,13 @@ Environment Variables입니다. 이름을 더하면 `src/env.ts`의 스키마와
   마이그레이션은 절대 수정하지 말고 새로 생성하세요. 함수·트리거처럼 스키마로
   표현할 수 없는 것은 `bunx drizzle-kit generate --custom --name <이름>`.
   새 테이블은 `.enableRLS()`를 붙입니다.
+- **인덱스와 CHECK:** Postgres는 외래키에 인덱스를 만들지 않습니다. 새 조회가 어떤 칸으로
+  거르거나 정렬하면(`where`, `orderBy`, 조인 키) `schema.ts`에 `index()`를 함께 추가합니다.
+  계약의 enum·범위 규칙(카테고리, 정원 2~20, 별점 1~5, 끝 > 시작)은 `check()`로 DB에도
+  걸어 둡니다. enum은 `oneOf(column, xxxSchema.options)`로 계약에서 값을 가져오므로,
+  계약에 값을 더하면 `db:generate`가 검사를 바꾸는 마이그레이션을 만듭니다.
+- **기존 행이 있는 테이블에 NOT NULL 칸 추가:** 생성된 SQL을 적용 전에 고쳐
+  `DEFAULT <값>`으로 채운 뒤 `DROP DEFAULT`합니다(예: `migrations/0015`).
 - **외부 서비스는 주입.** 새 외부 서비스는 `AppDeps`에 넣고 `src/server.ts`에서
   조립합니다. 핸들러에서 `process.env`를 읽거나 클라이언트를 직접 만들지 마세요
   (테스트에서 가짜로 바꿀 수 없게 됩니다).

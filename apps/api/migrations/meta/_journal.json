@@ -106,6 +106,13 @@
       "when": 1796114655934,
       "tag": "0014_visits_from_parties",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796195612134,
+      "tag": "0015_indexes_checks_review_rating",
+      "breakpoints": true
     }
   ]
 }
