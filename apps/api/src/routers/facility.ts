@@ -13,6 +13,16 @@ const { facilities: f, reviews } = schema;
 /** 별점순으로 볼 때 살펴보는 가까운 시설 수(먼 동네의 별점 높은 곳이 앞에 오지 않게). */
 const RATING_POOL = 30;
 
+/**
+ * 모집 인원에 비해 지나치게 큰 시설은 뒤로 보냅니다(예: 4명 합주에 300석 극장).
+ * 인원의 5배와 30명 중 큰 쪽을 넘으면 "너무 큼". 인원 정보가 없는 시설은 그대로 둡니다.
+ */
+function tooBigLast(groupSize: number | undefined) {
+	if (!groupSize) return [];
+	const limit = Math.max(groupSize * 5, 30);
+	return [sql`case when ${f.capacity} > ${limit} then 1 else 0 end`];
+}
+
 /** AI에게 보여 줄 가까운 후보 수. */
 const CANDIDATES = 12;
 
@@ -20,7 +30,8 @@ const CATEGORY_LABELS: Record<PartyCategory, string> = {
 	sports: "운동",
 	study: "스터디·회의",
 	gathering: "소모임·행사",
-	stage: "공연·연습",
+	stage: "공연·무대",
+	practice: "연습·합주",
 	craft: "취미·공방",
 	outdoor: "야외·캠핑",
 };
@@ -73,6 +84,7 @@ function selectFacilities(db: Db, from: Point) {
 			applyMethod: f.applyMethod,
 			amenities: f.amenities,
 			manager: f.manager,
+			active: f.active,
 			ratingAverage: sql<number | null>`(
 				select round(avg(r.rating), 1)::float8 from ${reviews} r where r.facility_id = ${facilityIdColumn}
 			)`,
@@ -125,6 +137,8 @@ export const facilityRouter = {
 		const rows = await query
 			.where(
 				and(
+					// 원본에서 빠진 시설은 추천·검색에 내지 않습니다(상세는 그대로 열림).
+					eq(f.active, true),
 					input.category ? eq(f.category, input.category) : undefined,
 					input.sport ? eq(f.sport, input.sport) : undefined,
 					input.minCapacity
@@ -140,7 +154,7 @@ export const facilityRouter = {
 						: undefined,
 				),
 			)
-			.orderBy(asc(distanceMeters))
+			.orderBy(...tooBigLast(input.minCapacity), asc(distanceMeters))
 			// 별점순은 가까운 후보를 넉넉히(최소 RATING_POOL곳) 본 뒤 그 안에서 고릅니다.
 			.limit(input.sort === "rating" ? Math.max(input.limit, RATING_POOL) : input.limit);
 		const list = rows.map(toFacility);
@@ -164,12 +178,13 @@ export const facilityRouter = {
 			await query
 				.where(
 					and(
+						eq(f.active, true),
 						eq(f.category, input.category),
 						sport ? eq(f.sport, sport) : undefined,
 						input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,
 					),
 				)
-				.orderBy(asc(distanceMeters))
+				.orderBy(...tooBigLast(input.capacity), asc(distanceMeters))
 				.limit(CANDIDATES)
 		).map(toFacility);
 		if (candidates.length === 0) return [];

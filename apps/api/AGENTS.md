@@ -34,7 +34,9 @@ test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
 
 **DB:** Supabase Postgres. 트랜잭션 풀러(`DATABASE_URL`, 6543)에 작은 연결
-묶음(최대 3개, prepared statement 끔)을 열어 함수 인스턴스 안에서 재사용합니다(`src/db/index.ts`). 모든 테이블에
+묶음(최대 3개, prepared statement 끔, 파이프라이닝 끔)을 열어 함수 인스턴스 안에서 재사용합니다(`src/db/index.ts`).
+트랜잭션 풀러는 한 연결에 겹쳐 보낸 쿼리를 처리하지 못해서, `max_pipeline: 1`을 빼면 동시 쿼리가
+3개를 넘는 요청이 멈춥니다(테스트의 PGlite에서는 재현되지 않음). 모든 테이블에
 RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
 수 없습니다. 데이터는 항상 이 API를 거칩니다.
 
@@ -42,7 +44,7 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 받아 `data/public-facilities-<날짜>.xls`로 두고 `bun run db:import-facilities`를
 돌립니다(분기마다 갱신). 같은 공간은 덮어쓰고, 원본에서 빠진 시설은 지우지 않습니다
 (모임이 가리킬 수 있어서). 시설마다 대표 목적 하나(운동/스터디·회의/소모임·행사/
-공연·연습/취미·공방/야외·캠핑, 계약의 `partyCategorySchema`)와 운동이면 종목을
+공연·무대/연습·합주/취미·공방/야외·캠핑, 계약의 `partyCategorySchema`)와 운동이면 종목을
 `facility-rows.ts`가 정합니다. 공간 이름(건물 이름을 뗀 것) → 원본 유형 → 건물 이름
 순서로 낱말을 봅니다. 요금 칸은 `src/facility-format.ts`가 "2시간 10,000원" 같은
 말(`feeText`)로 바꾸고, 홈페이지는 적재할 때 열 수 있는 주소로 정리합니다(대부분 시설별
@@ -81,8 +83,10 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 `bun run db:setup-storage`가 만듭니다.
 
 **기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
-별점 1~5와 한 줄 글이고, 방문 기록에 있는 시설에만 남길 수 있습니다(아니면
-`NOT_VISITED`, 403). `record.createReview`는 확인 전에 끝난 모임을 먼저 방문 기록으로 옮깁니다.
+별점 1~5와 한 줄 글이고 **방문 한 번에 하나**입니다(`visit_id` UNIQUE). 외래키가
+(방문, 사람, 시설)을 함께 가리켜서 내 방문이 아닌 곳에는 DB가 막고, API는 그 전에
+`NOT_VISITED`(403), 이미 남긴 방문이면 `ALREADY_REVIEWED`(409)로 답합니다.
+시설의 `active`는 최근 적재한 원본에 있는지이고, false인 시설은 추천·검색·지역 고르기·새 모임에서 뺍니다.
 혼자 연 모임(인원 1명)은 방문 기록이 되지 않습니다.
 
 **출석과 평가:** 모임이 끝나고 7일 안에 함께한 사람(모임장·확정된 참여자)끼리

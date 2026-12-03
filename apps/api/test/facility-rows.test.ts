@@ -56,8 +56,9 @@ describe("facility rows (공공데이터 정리)", () => {
 		expect(c("회의실+강의실", "세미나실", "구청").category).toBe("study");
 		expect(c("강당", "민방위교육장 강당", "민방위교육장").category).toBe("gathering");
 		expect(c("회의실", "행정복지센터 다목적실", "행정복지센터").category).toBe("gathering");
-		expect(c("기타", "음악연습실", "평생학습관").category).toBe("stage");
-		expect(c("기타", "연습실 A", "부천공연예술연습공간").category).toBe("stage");
+		expect(c("기타", "음악연습실", "평생학습관").category).toBe("practice");
+		expect(c("기타", "연습실 A", "부천공연예술연습공간").category).toBe("practice");
+		expect(c("기타", "고양아람누리 새라새극장", "고양아람누리").category).toBe("stage");
 		expect(c("전시실", "기획전시실", "시립박물관").category).toBe("craft");
 		expect(c("캠핑장", "카라반캠핑장", "관광지").category).toBe("outdoor");
 		expect(c("기타", "마을회관 야외운동기구", "마을회관")).toEqual({

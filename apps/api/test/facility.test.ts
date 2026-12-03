@@ -76,6 +76,50 @@ describe("facility API", () => {
 		expect(list.map((f) => f.id)).toEqual(["far"]);
 	});
 
+	it("puts places far too big for the group after the rest", async () => {
+		await insertFacility("theater", {
+			name: "극장",
+			lat: 37.6306,
+			category: "stage",
+			sport: null,
+			capacity: 300,
+		});
+		await insertFacility("hall", {
+			name: "소극장",
+			lat: 37.6354,
+			category: "stage",
+			sport: null,
+			capacity: 20,
+		});
+		const ids = async (minCapacity?: number) =>
+			(await clientAs(meId).facility.list({ category: "stage", minCapacity })).map((f) => f.id);
+		expect(await ids()).toEqual(["theater", "hall"]);
+		// 4명이면 30명 넘는 곳은 뒤로, 20명이면 100명 넘는 곳이 뒤로.
+		expect(await ids(4)).toEqual(["hall", "theater"]);
+	});
+
+	it("hides facilities dropped from the latest data, but still opens them by id", async () => {
+		await insertFacility("closed", { name: "문 닫은 체육관", lat: 37.6305, active: false });
+		const ids = (await clientAs(meId).facility.list({ category: "sports" })).map((f) => f.id);
+		expect(ids).not.toContain("closed");
+		const searched = await clientAs(meId).facility.list({ query: "문 닫은" });
+		expect(searched).toEqual([]);
+		expect(await clientAs(meId).facility.get({ id: "closed" })).toMatchObject({ active: false });
+		const [error] = await safe(
+			clientAs(meId).party.create({
+				title: "닫은 곳 모임",
+				category: "sports",
+				facilityId: "closed",
+				description: "",
+				startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+				endsAt: new Date(Date.now() + 90_000_000).toISOString(),
+				capacity: 4,
+				tags: [],
+			}),
+		);
+		expect(isDefinedError(error) && error.code).toBe("NOT_FOUND");
+	});
+
 	it("returns one facility with hours, fee, capacity and links", async () => {
 		expect(await clientAs(meId).facility.get({ id: "near" })).toMatchObject({
 			name: "가까운 배드민턴장",

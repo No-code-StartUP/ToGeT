@@ -19,6 +19,7 @@ import {
 	customType,
 	date,
 	doublePrecision,
+	foreignKey,
 	index,
 	integer,
 	jsonb,
@@ -103,6 +104,11 @@ export const facilities = pgTable(
 		homepage: text("homepage"),
 		manager: text("manager"),
 		dataDate: date("data_date", { mode: "string" }),
+		/**
+		 * 가장 최근 적재한 원본에 있으면 true. 원본에서 빠진 시설은 지우지 않고(그곳에 열린
+		 * 모임·기록이 있을 수 있어서) false로 두며, 추천·검색·지역 고르기에서 뺍니다.
+		 */
+		active: boolean("active").notNull().default(true),
 	},
 	(t) => [
 		// 목적·종목으로 거른 뒤 거리순(추천, 목록), 지역 고르기(시·도 → 시·군·구 → 동).
@@ -296,15 +302,22 @@ export const visits = pgTable(
 	// 유일 키(user_id, party_id)가 "내 방문 기록" 조회도 맡습니다.
 	(t) => [
 		unique().on(t.userId, t.partyId),
+		// 후기가 (방문, 사람, 시설)을 한꺼번에 가리킬 수 있게 하는 키(reviews의 외래키 대상).
+		unique("visits_id_user_facility_unique").on(t.id, t.userId, t.facilityId),
 		check("visits_companion_count_check", sql`${t.companionCount} >= 0`),
 	],
 ).enableRLS();
 
-/** 다녀온 시설(visits에 있는 곳)에만 남기는 별점과 한 줄 후기. 다녀왔는지는 API가 확인합니다. */
+/**
+ * 다녀온 시설에 남기는 별점과 한 줄 후기. 방문 한 번에 후기 하나이고, 외래키가
+ * (방문, 사람, 시설)을 함께 가리켜서 "내가 다녀온 그 시설"에만 남길 수 있게 DB가 막습니다.
+ * 방문 기록이 지워지면(노쇼 확정) 후기도 함께 지워집니다.
+ */
 export const reviews = pgTable(
 	"reviews",
 	{
 		id: id(),
+		visitId: text("visit_id").notNull().unique(),
 		userId: uuid("user_id")
 			.notNull()
 			.references(() => profiles.id, { onDelete: "cascade" }),
@@ -320,6 +333,11 @@ export const reviews = pgTable(
 		index("reviews_user_id_idx").on(t.userId, t.facilityId),
 		index("reviews_facility_id_idx").on(t.facilityId),
 		check("reviews_rating_check", sql`${t.rating} between 1 and 5`),
+		foreignKey({
+			name: "reviews_visit_fk",
+			columns: [t.visitId, t.userId, t.facilityId],
+			foreignColumns: [visits.id, visits.userId, visits.facilityId],
+		}).onDelete("cascade"),
 	],
 ).enableRLS();
 

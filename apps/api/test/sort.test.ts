@@ -15,10 +15,20 @@ beforeAll(async () => {
 	await insertFacility("near", { lat: 37.6314 });
 	await insertFacility("mid", { lat: 37.6354 });
 	await insertFacility("far", { lat: 37.6504 });
+	const visit = (id: string, userId: string, facilityId: string) => ({
+		id,
+		userId,
+		facilityId,
+		visitedOn: "2026-11-01",
+		note: "",
+	});
+	await db
+		.insert(schema.visits)
+		.values([visit("m1", meId, "mid"), visit("m2", host, "mid"), visit("f1", meId, "far")]);
 	await db.insert(schema.reviews).values([
-		{ userId: meId, facilityId: "mid", rating: 5, body: "좋아요" },
-		{ userId: host, facilityId: "mid", rating: 4, body: "괜찮아요" },
-		{ userId: meId, facilityId: "far", rating: 3, body: "보통" },
+		{ visitId: "m1", userId: meId, facilityId: "mid", rating: 5, body: "좋아요" },
+		{ visitId: "m2", userId: host, facilityId: "mid", rating: 4, body: "괜찮아요" },
+		{ visitId: "f1", userId: meId, facilityId: "far", rating: 3, body: "보통" },
 	]);
 
 	const party = (id: string, facilityId: string | null, startsIn: number, createdAt: string) => ({

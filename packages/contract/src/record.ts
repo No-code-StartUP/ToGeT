@@ -44,18 +44,19 @@ export const recordOverviewSchema = z.object({
 	praises: z.array(praiseCountSchema),
 	neighborCount: z.number().int().min(0),
 	facilityCount: z.number().int().min(0),
-	/** 아직 흔적을 남기지 않은 가장 최근 시설. 모두 남겼으면 null. */
-	reviewTarget: z.object({ facilityId: z.string(), facilityName: z.string() }).nullable(),
+	/** 아직 후기를 남기지 않은 가장 최근 방문. 모두 남겼으면 null. 후기는 방문 한 번에 하나. */
+	reviewTarget: z
+		.object({ visitId: z.string(), facilityId: z.string(), facilityName: z.string() })
+		.nullable(),
 	visits: z.array(visitSchema),
 });
 
 export type RecordOverview = z.infer<typeof recordOverviewSchema>;
 
-export const reviewCreateInputSchema = reviewSchema.pick({
-	facilityId: true,
-	rating: true,
-	body: true,
-});
+/** 후기는 시설이 아니라 내 방문 한 번에 남깁니다(시설은 방문에서 정해짐). */
+export const reviewCreateInputSchema = reviewSchema
+	.pick({ rating: true, body: true })
+	.extend({ visitId: z.string() });
 
 export const recordContract = {
 	overview: oc
@@ -68,8 +69,11 @@ export const recordContract = {
 			summary: "Leave a review",
 			tags: ["records"],
 		})
-		// 방문 기록(visits)에 없는 시설에는 후기를 남길 수 없습니다. 없는 시설도 같은 오류입니다.
-		.errors({ NOT_VISITED: { status: 403, message: "Visit the facility before reviewing it" } })
+		// 내 방문 기록이 아니면 NOT_VISITED, 그 방문에 이미 후기가 있으면 ALREADY_REVIEWED.
+		.errors({
+			NOT_VISITED: { status: 403, message: "Visit the facility before reviewing it" },
+			ALREADY_REVIEWED: { status: 409, message: "This visit already has a review" },
+		})
 		.input(reviewCreateInputSchema)
 		.output(reviewSchema),
 };

@@ -304,8 +304,9 @@ export const partyRouter = {
 	}),
 
 	create: authed.party.create.handler(async ({ context, input, errors }) => {
+		// 원본에서 빠진(active=false) 시설에는 새 모임을 열 수 없습니다.
 		const facility = await context.db.query.facilities.findFirst({
-			where: eq(facilities.id, input.facilityId),
+			where: and(eq(facilities.id, input.facilityId), eq(facilities.active, true)),
 		});
 		if (!facility) throw errors.NOT_FOUND();
 

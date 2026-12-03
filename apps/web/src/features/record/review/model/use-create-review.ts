@@ -14,7 +14,9 @@ export function useCreateReview(onCreated: () => void) {
 				toast.error(
 					isDefinedError(error) && error.code === "NOT_VISITED"
 						? "다녀온 시설에만 리뷰를 남길 수 있어요"
-						: "흔적을 남기지 못했어요. 잠시 후 다시 시도해주세요.",
+						: isDefinedError(error) && error.code === "ALREADY_REVIEWED"
+							? "이번 방문에는 이미 흔적을 남겼어요"
+							: "흔적을 남기지 못했어요. 잠시 후 다시 시도해주세요.",
 				),
 		}),
 	);
