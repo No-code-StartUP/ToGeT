@@ -5,6 +5,7 @@ import { stackflow } from "@stackflow/react";
 import { ChatPage } from "@/pages/chat";
 import { ChatListPage } from "@/pages/chat-list";
 import { CommunityPage } from "@/pages/community";
+import { GroupChatPage } from "@/pages/group-chat";
 import { HomePage } from "@/pages/home";
 import { PartyCreatePage } from "@/pages/party-create";
 import { PartyDetailPage } from "@/pages/party-detail";
@@ -27,6 +28,7 @@ export const { Stack } = stackflow({
 		PostDetailPage,
 		ChatPage,
 		ChatListPage,
+		GroupChatPage,
 	},
 	plugins: [
 		basicRendererPlugin(),

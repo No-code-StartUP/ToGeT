@@ -3,11 +3,18 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { publicRecord } from "../attendance";
 import { type Db, schema } from "../db";
+import {
+	groupMembersAndMessages,
+	isGroupParticipant,
+	myGroups,
+	toGroupMessage,
+} from "../group-chat";
 import { authed } from "../orpc";
 import type { ImageStorage } from "../storage";
 import { ensureChatRoom, selectParties } from "./party";
 
-const { chatMessages, chatRooms, parties, partyMembers, partyRequests, profiles } = schema;
+const { chatMessages, chatRooms, parties, partyMembers, partyMessages, partyRequests, profiles } =
+	schema;
 const guests = alias(profiles, "guests");
 
 type Role = "host" | "guest";
@@ -234,5 +241,44 @@ export const chatRouter = {
 			.returning();
 		if (!message) throw new Error("Insert returned no row");
 		return toMessage(message, userId, await storage.signedUrls([path]));
+	}),
+
+	group: authed.chat.group.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		if (!(await isGroupParticipant(db, input.partyId, userId))) throw errors.NOT_FOUND();
+		const [[party], [secret], [members, messages]] = await Promise.all([
+			selectParties(db).where(eq(parties.id, input.partyId)),
+			db
+				.select({ meetingPoint: parties.meetingPoint })
+				.from(parties)
+				.where(eq(parties.id, input.partyId)),
+			groupMembersAndMessages(db, input.partyId),
+		]);
+		if (!party) throw errors.NOT_FOUND();
+		return {
+			party,
+			meetingPoint: secret?.meetingPoint || null,
+			members: [
+				{ id: party.hostId, nickname: party.hostName, isHost: true },
+				...members.map((m) => ({ ...m, isHost: false })),
+			],
+			messages: messages.map((m) => toGroupMessage(m, userId)),
+		};
+	}),
+
+	groups: authed.chat.groups.handler(({ context }) => myGroups(context.db, context.userId)),
+
+	sendGroup: authed.chat.sendGroup.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		if (!(await isGroupParticipant(db, input.partyId, userId))) throw errors.NOT_FOUND();
+		const [[message], [me]] = await Promise.all([
+			db
+				.insert(partyMessages)
+				.values({ partyId: input.partyId, senderId: userId, body: input.body })
+				.returning(),
+			db.select({ nickname: profiles.nickname }).from(profiles).where(eq(profiles.id, userId)),
+		]);
+		if (!message) throw new Error("Insert returned no row");
+		return toGroupMessage({ ...message, senderName: me?.nickname ?? "" }, userId);
 	}),
 };

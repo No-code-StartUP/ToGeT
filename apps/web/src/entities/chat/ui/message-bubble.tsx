@@ -3,7 +3,8 @@ import { cn, dayjs } from "@/shared/lib";
 import type { ChatMessage } from "../model/types";
 
 type MessageBubbleProps = {
-	message: ChatMessage;
+	/** 1:1 대화방 메시지 또는 단체방 메시지(사진 없음). */
+	message: Pick<ChatMessage, "sender" | "body" | "sentAt"> & { imageUrl?: string | null };
 	/** 상대 메시지 위에 붙는 이름. 연속된 메시지에서는 넘기지 않습니다. */
 	senderName?: string;
 };
@@ -12,7 +13,7 @@ type MessageBubbleProps = {
 export function MessageBubble({ message, senderName }: MessageBubbleProps) {
 	const mine = message.sender === "me";
 	// 서명된 주소는 불러올 때마다 바뀌어서, 처음 받은 주소를 붙잡아 같은 사진을 다시 받지 않습니다.
-	const [imageUrl] = useState(message.imageUrl);
+	const [imageUrl] = useState(message.imageUrl ?? null);
 	return (
 		<div className={cn("flex flex-col gap-1.5", mine ? "items-end" : "items-start")}>
 			{senderName && (

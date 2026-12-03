@@ -1,1 +1,1 @@
-export { MessageComposer } from "./ui/message-composer";
+export { GroupMessageComposer, MessageComposer } from "./ui/message-composer";

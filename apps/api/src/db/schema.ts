@@ -377,3 +377,23 @@ export const chatMessages = pgTable(
 	// 방의 메시지를 보낸 순서로. 실시간 RLS 정책(is_chat_participant)도 방 id로 찾습니다.
 	(t) => [index("chat_messages_room_id_idx").on(t.roomId, t.sentAt)],
 ).enableRLS();
+
+/**
+ * 모임 단체방의 메시지. 방은 모임마다 하나라 따로 표를 두지 않고 모임 id로 묶습니다.
+ * 모임장과 확정된 참여자만 읽고 쓸 수 있습니다(API의 `chat.group`, 실시간은 migrations 0020의 RLS 정책).
+ */
+export const partyMessages = pgTable(
+	"party_messages",
+	{
+		id: id(),
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		senderId: uuid("sender_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		body: text("body").notNull(),
+		sentAt: timestamp("sent_at").notNull().default(sql`now()`),
+	},
+	(t) => [index("party_messages_party_id_idx").on(t.partyId, t.sentAt)],
+).enableRLS();
