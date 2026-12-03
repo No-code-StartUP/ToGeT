@@ -11,6 +11,7 @@
 		"db:import-facilities": "bun --env-file=.dev.vars scripts/import-facilities.ts",
 		"db:setup-storage": "bun --env-file=.dev.vars scripts/setup-storage.ts",
 		"db:seed": "bun --env-file=.dev.vars scripts/seed.ts",
+		"db:fetch-photos": "bun --env-file=.dev.vars scripts/fetch-photos.ts",
 		"db:studio": "drizzle-kit studio"
 	},
 	"dependencies": {

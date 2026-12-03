@@ -54,6 +54,7 @@ export { default as locationStarIcon } from "./icons/location-star.svg";
 export { default as sparkleIcon } from "./icons/sparkle.svg";
 export { default as togetLogo } from "./icons/toget-logo.svg";
 export { Input } from "./input";
+export { PhotoThumb } from "./photo-thumb";
 export {
 	Select,
 	SelectContent,

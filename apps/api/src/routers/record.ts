@@ -88,6 +88,7 @@ export const recordRouter = {
 					id: visits.id,
 					facilityId: visits.facilityId,
 					facilityName: facilities.name,
+					facilityPhotoUrl: facilities.photoUrl,
 					visitedOn: visits.visitedOn,
 					note: visits.note,
 					companionCount: visits.companionCount,

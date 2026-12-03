@@ -88,6 +88,8 @@ function selectFacilities(db: Db, from: Point) {
 			amenities: f.amenities,
 			manager: f.manager,
 			active: f.active,
+			photoUrl: f.photoUrl,
+			photoSource: f.photoSource,
 			ratingAverage: sql<number | null>`(
 				select round(avg(r.rating), 1)::float8 from ${reviews} r where r.facility_id = ${facilityIdColumn}
 			)`,

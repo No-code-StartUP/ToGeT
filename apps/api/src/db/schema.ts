@@ -109,6 +109,9 @@ export const facilities = pgTable(
 		 * 모임·기록이 있을 수 있어서) false로 두며, 추천·검색·지역 고르기에서 뺍니다.
 		 */
 		active: boolean("active").notNull().default(true),
+		/** 데모용 건물 사진(검색 썸네일 주소)과 원본 사진 주소. `db:fetch-photos`가 채움. */
+		photoUrl: text("photo_url"),
+		photoSource: text("photo_source"),
 	},
 	(t) => [
 		// 목적·종목으로 거른 뒤 거리순(추천, 목록), 지역 고르기(시·도 → 시·군·구 → 동).

@@ -15,6 +15,10 @@ export const facilitySchema = z.object({
 	category: partyCategorySchema.nullable(),
 	/** 운동 시설의 종목. 운동이 아니면 null. */
 	sport: sportSchema.nullable(),
+	/** 건물 사진(데모용, 이미지 검색 썸네일). 없으면 null. */
+	photoUrl: z.string().nullable(),
+	/** 원본 사진 주소. 사진을 보여줄 때 출처로 링크합니다. */
+	photoSource: z.string().nullable(),
 	/** 동네 이름. 예: "행신동", 동을 모르면 "고양시 덕양구" */
 	area: z.string(),
 	address: z.string(),
