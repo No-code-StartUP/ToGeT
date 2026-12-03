@@ -23,7 +23,8 @@ export function FacilityInfo({ facility }: { facility: Facility }) {
 			{facility.photoUrl && (
 				<figure className="flex flex-col gap-1">
 					<PhotoThumb
-						src={facility.photoUrl}
+						// 검색 썸네일은 150px이라, 크게 보여줄 때는 같은 주소의 400px 판을 씁니다.
+						src={facility.photoUrl.replace("type=b150", "type=b400")}
 						alt={facility.venue}
 						className="h-40 w-full rounded-xl"
 					/>
