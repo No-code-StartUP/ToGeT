@@ -12,6 +12,7 @@ declare module "@stackflow/config" {
 		PostCreatePage: Record<string, never>;
 		PostDetailPage: { postId: string };
 		RecordsPage: Record<string, never>;
+		PartyFeedbackPage: { partyId: string };
 		PartyCreatePage: Record<string, never>;
 		PartyDetailPage: { partyId: string };
 		ChatListPage: Record<string, never>;
@@ -26,6 +27,7 @@ export const config = defineConfig({
 		{ name: "PostCreatePage", route: "/posts/new" },
 		{ name: "PostDetailPage", route: "/posts/:postId" },
 		{ name: "RecordsPage", route: "/records" },
+		{ name: "PartyFeedbackPage", route: "/parties/:partyId/feedback" },
 		{ name: "PartyCreatePage", route: "/parties/new" },
 		{ name: "PartyDetailPage", route: "/parties/:partyId" },
 		{ name: "ChatListPage", route: "/chats" },

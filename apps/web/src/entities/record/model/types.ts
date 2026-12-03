@@ -1,1 +1,1 @@
-export type { RecordOverview, Visit } from "@app/contract";
+export type { FeedbackTarget, RecordOverview, Visit } from "@app/contract";

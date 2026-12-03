@@ -1,8 +1,15 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useDebounceValue } from "usehooks-ts";
-import { PostCard, type PostCategory, postCategoryLabels, usePostsQuery } from "@/entities/post";
-import { Chip, Skeleton, SortLabel } from "@/shared/ui";
+import {
+	PostCard,
+	type PostCategory,
+	type PostSort,
+	postCategoryLabels,
+	postSortLabels,
+	usePostsQuery,
+} from "@/entities/post";
+import { Chip, Skeleton, SortMenu } from "@/shared/ui";
 
 const categories = Object.entries(postCategoryLabels) as [PostCategory, string][];
 
@@ -10,6 +17,7 @@ const categories = Object.entries(postCategoryLabels) as [PostCategory, string][
 export function PostFeed({ onOpen }: { onOpen: (postId: string) => void }) {
 	const [category, setCategory] = useState<PostCategory>();
 	const [query, setQuery] = useDebounceValue("", 300);
+	const [sort, setSort] = useState<PostSort>("latest");
 	const {
 		data: posts,
 		isPending,
@@ -17,6 +25,7 @@ export function PostFeed({ onOpen }: { onOpen: (postId: string) => void }) {
 	} = usePostsQuery({
 		category,
 		query: query.trim() || undefined,
+		sort,
 	});
 
 	return (
@@ -49,7 +58,7 @@ export function PostFeed({ onOpen }: { onOpen: (postId: string) => void }) {
 					<h2 id="post-feed-title" className="text-lg leading-[25px] font-bold">
 						우리 동네 이야기
 					</h2>
-					<SortLabel />
+					<SortMenu value={sort} labels={postSortLabels} onChange={setSort} />
 				</div>
 
 				{isPending ? (

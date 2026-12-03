@@ -45,8 +45,9 @@ const input = {
 	category: "sports" as const,
 	facilityId: "fac-1",
 	description: "처음이신 분도 환영해요",
-	startsAt: "2026-11-30T04:00:00.000Z",
-	endsAt: "2026-11-30T09:00:00.000Z",
+	// 지난 시간으로는 열 수 없어서 늘 내일로 잡습니다.
+	startsAt: new Date(Date.now() + 24 * 3600_000).toISOString(),
+	endsAt: new Date(Date.now() + 29 * 3600_000).toISOString(),
 	capacity: 4,
 	tags: ["배드민턴"],
 };
@@ -87,6 +88,12 @@ describe("party API", () => {
 	it("returns NOT_FOUND for an unknown facility", async () => {
 		const [error] = await safe(clientAs(meId).party.create({ ...input, facilityId: "missing" }));
 		expect(isDefinedError(error) && error.code).toBe("NOT_FOUND");
+	});
+
+	it("refuses a start time that has already passed", async () => {
+		const past = { startsAt: "2026-01-01T04:00:00.000Z", endsAt: "2026-01-01T06:00:00.000Z" };
+		const [error] = await safe(clientAs(meId).party.create({ ...input, ...past }));
+		expect(error).toMatchObject({ code: "BAD_REQUEST" });
 	});
 
 	it("rejects an end time before the start time", async () => {

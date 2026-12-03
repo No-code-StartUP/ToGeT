@@ -3,10 +3,12 @@ import { useState } from "react";
 import {
 	PartyCard,
 	type PartyCategory,
+	type PartySort,
 	partyCategoryLabels,
+	partySortLabels,
 	usePartiesQuery,
 } from "@/entities/party";
-import { Chip, Skeleton, SortLabel } from "@/shared/ui";
+import { Chip, Skeleton, SortMenu } from "@/shared/ui";
 
 const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string][];
 
@@ -14,7 +16,8 @@ const categories = Object.entries(partyCategoryLabels) as [PartyCategory, string
 export function PartyFeed() {
 	const { push } = useFlow();
 	const [category, setCategory] = useState<PartyCategory>();
-	const { data: parties, isPending, isError } = usePartiesQuery(category);
+	const [sort, setSort] = useState<PartySort>("latest");
+	const { data: parties, isPending, isError } = usePartiesQuery(category, sort);
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -34,7 +37,7 @@ export function PartyFeed() {
 					<h2 id="party-feed-title" className="text-lg leading-[25px] font-bold">
 						우리 동네 모임팟
 					</h2>
-					<SortLabel />
+					<SortMenu value={sort} labels={partySortLabels} onChange={setSort} />
 				</div>
 
 				{isPending ? (

@@ -1,5 +1,5 @@
 import type { Sport } from "@app/contract";
-import { partyCreateInputSchema } from "@app/contract";
+import { categoryFromText, partyCreateInputSchema, sportFromText } from "@app/contract";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -9,6 +9,8 @@ import {
 	type Facility,
 	FacilityInfo,
 	FacilityOption,
+	type FacilitySort,
+	facilitySortLabels,
 	sportLabels,
 	useFacilitiesQuery,
 } from "@/entities/facility";
@@ -23,7 +25,7 @@ import {
 	Field,
 	fieldInputClass,
 	Skeleton,
-	SortLabel,
+	SortMenu,
 	sparkleIcon,
 	Textarea,
 } from "@/shared/ui";
@@ -65,6 +67,8 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 			facilityId: "",
 			capacity: 4,
 			tags: [],
+			joinMode: "approval" as const,
+			meetingPoint: "",
 			...defaultSchedule(),
 		},
 	});
@@ -72,9 +76,15 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 	const category = watch("category");
 	const facilityId = watch("facilityId");
 	const [sport, setSport] = useState<Sport>();
+	const [facilitySort, setFacilitySort] = useState<FacilitySort>("distance");
+	/** 사용자가 직접 누른 칩은 글을 고쳐도 바꾸지 않습니다. */
+	const [touched, setTouched] = useState({ category: false, sport: false });
+	const title = watch("title");
+	const description = watch("description");
 	const capacity = watch("capacity");
 	const facilities = useFacilitiesQuery(category, {
 		sport: category === "sports" ? sport : undefined,
+		sort: facilitySort,
 		// 모집 인원보다 작은 곳은 빼고 추천합니다.
 		minCapacity: Number.isInteger(capacity) && capacity >= 2 ? capacity : undefined,
 	});
@@ -90,6 +100,18 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 		setPicked(facility);
 		setValue("facilityId", facility.id, { shouldValidate: true });
 	};
+
+	// 글("탁구칠 분…")에 맞춰 목적·종목 칩을 미리 켭니다. 맞는 낱말이 없으면 그대로 둡니다.
+	useEffect(() => {
+		const text = `${title} ${description}`;
+		const guessedCategory = touched.category ? null : categoryFromText(text);
+		if (guessedCategory && guessedCategory !== category) {
+			setValue("category", guessedCategory, { shouldValidate: true });
+			setSport(undefined);
+		}
+		const guessedSport = touched.sport ? null : sportFromText(text);
+		if (guessedSport && (guessedCategory ?? category) === "sports") setSport(guessedSport);
+	}, [title, description, touched, category, setValue]);
 
 	const recommend = useMutation(
 		orpc.facility.recommend.mutationOptions({
@@ -157,6 +179,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 											onClick={() => {
 												field.onChange(value);
 												setSport(undefined);
+												setTouched((t) => ({ ...t, category: true }));
 												recommend.reset();
 											}}
 										>
@@ -175,6 +198,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 							selected={!sport}
 							onClick={() => {
 								setSport(undefined);
+								setTouched((t) => ({ ...t, sport: true }));
 								recommend.reset();
 							}}
 						>
@@ -186,6 +210,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 								selected={sport === value}
 								onClick={() => {
 									setSport(value);
+									setTouched((t) => ({ ...t, sport: true }));
 									recommend.reset();
 								}}
 							>
@@ -207,7 +232,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 						<h2 id={`${ids}-facilities`} className="text-lg leading-[26px] font-bold">
 							이 모임에 맞는 공공시설
 						</h2>
-						<SortLabel />
+						<SortMenu value={facilitySort} labels={facilitySortLabels} onChange={setFacilitySort} />
 					</div>
 					{!category && !picked ? (
 						<p className="rounded-xl bg-card p-[13px] text-xs leading-[17px] text-muted-foreground">
@@ -241,7 +266,14 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 					<div className="flex gap-2">
 						<button
 							type="button"
-							className={secondaryButtonClass}
+							className={cn(
+								secondaryButtonClass,
+								// 글과 목적이 채워지면 AI가 고를 거리가 생기니 눈에 띄게.
+								category &&
+									title.trim() &&
+									!recommend.data &&
+									"bg-brand/10 text-brand hover:bg-brand/15",
+							)}
 							disabled={recommend.isPending}
 							onClick={askAi}
 						>
@@ -322,6 +354,50 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 						{...register("description")}
 					/>
 				</Field>
+
+				<Field label="참여 방식">
+					<Controller
+						control={control}
+						name="joinMode"
+						render={({ field }) => (
+							<fieldset className="flex flex-col gap-2">
+								<legend className="sr-only">참여 방식</legend>
+								{joinModes.map(({ value, label, hint }) => (
+									<label
+										key={value}
+										className="flex cursor-pointer flex-col gap-0.5 rounded-xl border border-transparent bg-card p-[13px] transition-colors has-checked:border-brand has-focus-visible:ring-2 has-focus-visible:ring-ring/50"
+									>
+										<input
+											type="radio"
+											name={`${ids}-join-mode`}
+											value={value}
+											checked={field.value === value}
+											onChange={() => field.onChange(value)}
+											className="sr-only"
+										/>
+										<span className="text-sm leading-5 font-bold">{label}</span>
+										<span className="text-xs leading-[17px] text-muted-foreground">{hint}</span>
+									</label>
+								))}
+							</fieldset>
+						)}
+					/>
+				</Field>
+
+				<Field
+					label="만날 곳"
+					htmlFor={`${ids}-meeting-point`}
+					hint="참여가 확정된 이웃에게만 보여요."
+					error={errors.meetingPoint?.message}
+				>
+					<input
+						id={`${ids}-meeting-point`}
+						placeholder="정문 앞 벤치"
+						aria-invalid={!!errors.meetingPoint}
+						className={fieldInputClass}
+						{...register("meetingPoint")}
+					/>
+				</Field>
 			</div>
 
 			<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
@@ -332,6 +408,11 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 		</form>
 	);
 }
+
+const joinModes = [
+	{ value: "approval", label: "승인 후 참여", hint: "신청을 받고 내가 확정해요." },
+	{ value: "instant", label: "바로 참여", hint: "자리가 남아 있으면 누구나 바로 들어와요." },
+] as const;
 
 const secondaryButtonClass =
 	"flex h-[41px] flex-1 items-center justify-center gap-0.5 rounded-lg bg-card text-[13px] leading-[19px] font-medium transition-colors hover:bg-card/70";

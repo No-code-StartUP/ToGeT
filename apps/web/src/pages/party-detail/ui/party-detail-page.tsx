@@ -11,6 +11,7 @@ import {
 	partyCategoryLabels,
 	usePartyQuery,
 } from "@/entities/party";
+import { attendanceCount } from "@/entities/record";
 import { useOpenChat } from "@/features/chat/open";
 import { PartyMembershipBar } from "@/features/party/join";
 import { Badge, Skeleton } from "@/shared/ui";
@@ -57,7 +58,7 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 };
 
 function PartyBody({ detail }: { detail: PartyDetail }) {
-	const { party, members, facility, isFull } = detail;
+	const { party, members, facility, isFull, meetingPoint, meetingPointLocked } = detail;
 	return (
 		<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
@@ -67,12 +68,12 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 					</span>
 					<span className="text-muted-foreground">{partyCategoryLabels[party.category]}</span>
 				</div>
-				<h2 className="text-xl leading-[29px] font-bold">{party.title}</h2>
+				<h2 className="text-xl leading-[29px] font-bold [overflow-wrap:anywhere]">{party.title}</h2>
 				<p className="text-[13px] leading-[18px] text-muted-foreground">
 					{formatPartySchedule(party)} · {party.place}
 				</p>
 				{party.description && (
-					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep">
+					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
 						{party.description}
 					</p>
 				)}
@@ -92,6 +93,20 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 				)}
 			</article>
 
+			{(meetingPoint || meetingPointLocked) && (
+				<Section title="만날 곳">
+					<p
+						className={
+							meetingPoint
+								? "rounded-2xl bg-card p-4 text-sm leading-5 font-medium"
+								: "rounded-2xl bg-card p-4 text-sm leading-5 text-muted-foreground"
+						}
+					>
+						{meetingPoint ?? "참여가 확정되면 보여요"}
+					</p>
+				</Section>
+			)}
+
 			<Section title={`함께하는 이웃 ${members.length}명`}>
 				<ul className="flex flex-col gap-2 rounded-2xl bg-card p-4">
 					{members.map((member) => (
@@ -102,7 +117,15 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 							>
 								{member.nickname.slice(0, 1)}
 							</span>
-							<span className="flex-1 text-sm leading-5">{member.nickname}</span>
+							<span className="flex-1 text-sm leading-5">
+								{member.nickname}
+								{attendanceCount(member.attendance) && (
+									<span className="text-xs leading-[17px] text-muted-foreground">
+										{" "}
+										· 출석 {attendanceCount(member.attendance)}
+									</span>
+								)}
+							</span>
 							{member.isHost && (
 								<span className="text-xs leading-[17px] font-bold text-brand">모임장</span>
 							)}

@@ -137,7 +137,7 @@
   - `tone="filled"`: 회색 바탕에 진한 글자. 고른 태그, "약속 보기"에 씁니다.
   - `tone="ghost"`: "+ 태그 추가" 같은 추가 동작에 씁니다.
   - `size`: `sm`(필터)과 `md`(태그)가 있습니다.
-- **`SortLabel`**: 목록 제목 오른쪽의 "거리순 ▼"입니다.
+- **`SortMenu`**: 목록 제목 오른쪽의 "최신순 ▼"입니다. 누르면 그 목록의 정렬(이름은 각 entity의 `*SortLabels`)을 고르는 메뉴가 열립니다.
 - **`Badge variant="secondary"`**: 모임 카드 태그입니다
   (`h-auto rounded-lg px-2.5 py-[5px] text-xs`).
 - **`Skeleton`**: 로딩 자리입니다. 실제 카드와 같은 높이와 모서리에

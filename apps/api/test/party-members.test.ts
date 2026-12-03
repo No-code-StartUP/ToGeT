@@ -23,6 +23,8 @@ beforeAll(async () => {
 		place: "구민체육관 배드민턴장",
 		startsAt: "2026-12-05T04:00:00.000Z",
 		endsAt: "2026-12-05T06:00:00.000Z",
+		// 이 파일은 바로 참여 모임을 다룹니다. 승인제는 party-requests.test.ts.
+		joinMode: "instant" as const,
 	};
 	await db.insert(schema.parties).values([
 		{ ...base, id: "p3", capacity: 3 },

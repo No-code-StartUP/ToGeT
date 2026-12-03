@@ -52,9 +52,15 @@ describe("record API", () => {
 	it("summarizes only my visits and picks my latest unreviewed facility", async () => {
 		const overview = await clientAs(meId).record.overview();
 		expect(overview).toMatchObject({
-			trustScore: 3,
+			attendance: { attended: 0, total: 0 },
 			neighborCount: 3,
 			facilityCount: 2,
+			// 같은 횟수면 최근에 간 곳이 먼저.
+			stamps: [
+				{ facilityId: "library", facilityName: "구립도서관", count: 1 },
+				{ facilityId: "gym", facilityName: "구민체육관", count: 1 },
+			],
+			praises: [],
 			reviewTarget: { facilityId: "gym", facilityName: "구민체육관" },
 		});
 		expect(overview.visits.map((v) => [v.facilityName, v.visitedOn])).toEqual([
@@ -63,7 +69,7 @@ describe("record API", () => {
 		]);
 	});
 
-	it("leaving a review raises trust and clears the target", async () => {
+	it("leaving a review clears the target", async () => {
 		const review = await clientAs(meId).record.createReview({
 			facilityId: "gym",
 			rating: 5,
@@ -71,13 +77,13 @@ describe("record API", () => {
 		});
 		expect(review).toMatchObject({ facilityId: "gym", rating: 5 });
 		const overview = await clientAs(meId).record.overview();
-		expect(overview.trustScore).toBe(4);
 		expect(overview.reviewTarget).toBeNull();
 	});
 
 	it("keeps other people's records separate", async () => {
 		const overview = await clientAs(otherId).record.overview();
-		expect(overview).toMatchObject({ trustScore: 1, neighborCount: 5, facilityCount: 1 });
+		expect(overview).toMatchObject({ neighborCount: 5, facilityCount: 1 });
+		expect(overview.stamps).toEqual([{ facilityId: "gym", facilityName: "구민체육관", count: 1 }]);
 	});
 
 	it("rejects an empty review and a rating outside 1~5", async () => {
@@ -124,7 +130,7 @@ describe("record API", () => {
 			place: "주민센터 강당",
 			startsAt: "2026-11-01T10:00:00.000Z",
 			endsAt: "2026-11-01T12:00:00.000Z",
-			memberCount: 1,
+			memberCount: 2,
 			capacity: 4,
 		});
 		const review = await clientAs(otherId).record.createReview({

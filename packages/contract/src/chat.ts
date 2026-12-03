@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { publicRecordSchema } from "./feedback";
 import { partySchema } from "./party";
 
 export const chatMessageSchema = z.object({
@@ -16,11 +17,12 @@ export const chatMessageSchema = z.object({
 
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 
-/** 함께 정한 약속. */
-export const appointmentSchema = z.object({
-	at: z.iso.datetime({ message: "약속 시간을 골라주세요" }),
-	spot: z.string().trim().min(1, "만날 곳을 적어주세요").max(40, "40자 이내로 적어주세요"),
-});
+/**
+ * 방의 손님(참여하려는 사람)과 모임의 관계. none: 문의만, pending: 참여 신청 중,
+ * member: 참여 확정, rejected: 신청 거절됨.
+ */
+export const guestStatusSchema = z.enum(["none", "pending", "member", "rejected"]);
+export type GuestStatus = z.infer<typeof guestStatusSchema>;
 
 /** 모임 하나를 두고 참여하려는 사람(guest)과 모임장(host)이 나누는 1:1 대화방. */
 export const chatRoomSchema = z.object({
@@ -31,8 +33,13 @@ export const chatRoomSchema = z.object({
 	/** 상대 소개 한 줄. 예: "같이 배드민턴 쳐요 모임장" */
 	partnerIntro: z.string(),
 	party: partySchema,
-	/** 함께 정한 약속. 아직 없으면 null. */
-	appointment: appointmentSchema.nullable(),
+	/** 방의 손님(참여하려는 사람) id. 모임장이 신청을 확정·거절할 때 씁니다. */
+	guestId: z.string(),
+	guestStatus: guestStatusSchema,
+	/** 손님의 기록(출석, 받은 칭찬). 모임장에게만 주고, 손님 자신에게는 null. */
+	guestRecord: publicRecordSchema.nullable(),
+	/** 만날 곳. 모임장이거나 확정된 손님일 때만 있고, 그 외에는 null. */
+	meetingPoint: z.string().nullable(),
 	messages: z.array(chatMessageSchema),
 });
 
@@ -47,7 +54,7 @@ export const chatRoomSummarySchema = z.object({
 	lastMessage: z
 		.object({ body: z.string(), sentAt: z.iso.datetime(), sender: z.enum(["me", "partner"]) })
 		.nullable(),
-	appointment: appointmentSchema.nullable(),
+	guestStatus: guestStatusSchema,
 });
 
 export type ChatRoomSummary = z.infer<typeof chatRoomSummarySchema>;
@@ -69,8 +76,6 @@ export const chatImageInputSchema = z.object({
 			"사진(JPG, PNG, WEBP, GIF)만 보낼 수 있어요",
 		),
 });
-
-export const appointmentInputSchema = appointmentSchema.extend({ roomId: z.string() });
 
 const roomNotFound = { NOT_FOUND: { message: "Chat room not found" } };
 
@@ -110,15 +115,4 @@ export const chatContract = {
 		.errors(roomNotFound)
 		.input(chatImageInputSchema)
 		.output(chatMessageSchema),
-	/** 약속 정하기(모임장만). 정하면 대화방에 안내 메시지가 함께 올라갑니다. */
-	setAppointment: oc
-		.route({
-			method: "PUT",
-			path: "/chats/{roomId}/appointment",
-			summary: "Set the appointment",
-			tags: ["chat"],
-		})
-		.errors({ ...roomNotFound, NOT_HOST: { status: 403, message: "Only the host can set it" } })
-		.input(appointmentInputSchema)
-		.output(chatRoomSchema),
 };

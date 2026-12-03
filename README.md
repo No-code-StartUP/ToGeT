@@ -11,7 +11,7 @@ Hono + oRPC API(`apps/api`, 배포는 Vercel 함수), Supabase(Postgres · Auth 
 ```bash
 bun run setup   # 설치, Supabase 마이그레이션, 데모 데이터 시드
 bun run dev     # http://localhost:3000  (API 문서: /api/docs)
-                # 데모 계정: demo@toget.dev / toget-demo-1234
+                # 데모 계정: demo@toget.dev / .dev.vars의 DEMO_PASSWORD
 ```
 
 `setup` 전에 비밀값 파일(`apps/api/.dev.vars`, `apps/web/.env.local`)이 있어야

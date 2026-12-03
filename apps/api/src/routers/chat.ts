@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import type { GuestStatus } from "@app/contract";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { publicRecord } from "../attendance";
 import { type Db, schema } from "../db";
 import { authed } from "../orpc";
 import type { ImageStorage } from "../storage";
-import { selectParties } from "./party";
+import { ensureChatRoom, selectParties } from "./party";
 
-const { chatMessages, chatRooms, parties, profiles } = schema;
+const { chatMessages, chatRooms, parties, partyMembers, partyRequests, profiles } = schema;
 const guests = alias(profiles, "guests");
 
 type Role = "host" | "guest";
@@ -18,8 +20,6 @@ async function loadRoom(db: Db, roomId: string, userId: string) {
 			partyId: chatRooms.partyId,
 			guestId: chatRooms.guestId,
 			guestName: guests.nickname,
-			appointmentAt: chatRooms.appointmentAt,
-			appointmentSpot: chatRooms.appointmentSpot,
 		})
 		.from(chatRooms)
 		.innerJoin(guests, eq(chatRooms.guestId, guests.id))
@@ -30,7 +30,25 @@ async function loadRoom(db: Db, roomId: string, userId: string) {
 	const myRole: Role | null =
 		party.hostId === userId ? "host" : row.guestId === userId ? "guest" : null;
 	if (!myRole) return null;
-	return { ...row, party, myRole };
+	const [[member], [request], [secret]] = await Promise.all([
+		db
+			.select({ userId: partyMembers.userId })
+			.from(partyMembers)
+			.where(and(eq(partyMembers.partyId, row.partyId), eq(partyMembers.userId, row.guestId))),
+		db
+			.select({ status: partyRequests.status })
+			.from(partyRequests)
+			.where(and(eq(partyRequests.partyId, row.partyId), eq(partyRequests.userId, row.guestId))),
+		db
+			.select({ meetingPoint: parties.meetingPoint })
+			.from(parties)
+			.where(eq(parties.id, row.partyId)),
+	]);
+	const guestStatus: GuestStatus = member ? "member" : (request?.status ?? "none");
+	// 만날 곳은 모임장과 확정된 손님에게만.
+	const meetingPoint =
+		myRole === "host" || guestStatus === "member" ? secret?.meetingPoint || null : null;
+	return { ...row, party, myRole, guestStatus, meetingPoint };
 }
 
 type MessageRow = typeof chatMessages.$inferSelect;
@@ -71,10 +89,11 @@ async function roomView(
 				? `${room.party.title}에 관심 있는 이웃`
 				: `${room.party.title} 모임장`,
 		party: room.party,
-		appointment:
-			room.appointmentAt && room.appointmentSpot
-				? { at: room.appointmentAt, spot: room.appointmentSpot }
-				: null,
+		guestId: room.guestId,
+		guestStatus: room.guestStatus,
+		// 모임장이 신청을 판단할 수 있게 손님의 기록을 보여줍니다.
+		guestRecord: room.myRole === "host" ? await publicRecord(db, room.guestId) : null,
+		meetingPoint: room.meetingPoint,
 		messages: messages.map((m) => toMessage(m, userId, urls)),
 	};
 }
@@ -86,16 +105,6 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
 	"image/gif": "gif",
 };
 
-/** "12월 3일 (수) 오후 7:00" — 한국 시간으로. */
-const kstFormat = new Intl.DateTimeFormat("ko-KR", {
-	timeZone: "Asia/Seoul",
-	month: "long",
-	day: "numeric",
-	weekday: "short",
-	hour: "numeric",
-	minute: "2-digit",
-});
-
 export const chatRouter = {
 	open: authed.chat.open.handler(async ({ context, input, errors }) => {
 		const { db, userId } = context;
@@ -106,11 +115,7 @@ export const chatRouter = {
 		if (!party) throw errors.NOT_FOUND();
 		if (party.hostId === userId) throw errors.OWN_PARTY();
 
-		const key = and(eq(chatRooms.partyId, party.id), eq(chatRooms.guestId, userId));
-		await db.insert(chatRooms).values({ partyId: party.id, guestId: userId }).onConflictDoNothing();
-		const [room] = await db.select({ id: chatRooms.id }).from(chatRooms).where(key);
-		if (!room) throw new Error("Chat room was not created");
-		return { roomId: room.id };
+		return { roomId: await ensureChatRoom(db, party.id, userId) };
 	}),
 
 	room: authed.chat.room.handler(async ({ context, input, errors }) => {
@@ -130,14 +135,22 @@ export const chatRouter = {
 				hostName: profiles.nickname,
 				partyId: parties.id,
 				partyTitle: parties.title,
-				appointmentAt: chatRooms.appointmentAt,
-				appointmentSpot: chatRooms.appointmentSpot,
+				isMember: sql<boolean>`${partyMembers.userId} is not null`,
+				requestStatus: partyRequests.status,
 				createdAt: chatRooms.createdAt,
 			})
 			.from(chatRooms)
 			.innerJoin(parties, eq(chatRooms.partyId, parties.id))
 			.innerJoin(profiles, eq(parties.hostId, profiles.id))
 			.innerJoin(guests, eq(chatRooms.guestId, guests.id))
+			.leftJoin(
+				partyMembers,
+				and(eq(partyMembers.partyId, parties.id), eq(partyMembers.userId, chatRooms.guestId)),
+			)
+			.leftJoin(
+				partyRequests,
+				and(eq(partyRequests.partyId, parties.id), eq(partyRequests.userId, chatRooms.guestId)),
+			)
 			.where(
 				and(
 					or(eq(chatRooms.guestId, userId), eq(parties.hostId, userId)),
@@ -181,15 +194,14 @@ export const chatRouter = {
 									sender: last.senderId === userId ? ("me" as const) : ("partner" as const),
 								}
 							: null,
-						appointment:
-							r.appointmentAt && r.appointmentSpot
-								? { at: r.appointmentAt, spot: r.appointmentSpot }
-								: null,
+						guestStatus: (r.isMember ? "member" : (r.requestStatus ?? "none")) as GuestStatus,
 						activeAt: last?.sentAt ?? r.createdAt,
 					};
 				})
-				// 상대가 방만 열고 아무 말도 안 했으면 모임장 목록에는 보이지 않습니다.
-				.filter((room) => room.myRole === "guest" || room.lastMessage)
+				// 상대가 방만 열고 아무 말도 안 했으면 모임장 목록에는 보이지 않습니다(신청은 보임).
+				.filter(
+					(room) => room.myRole === "guest" || room.lastMessage || room.guestStatus === "pending",
+				)
 				.sort((a, b) => b.activeAt.localeCompare(a.activeAt))
 				.map(({ activeAt: _, ...room }) => room)
 		);
@@ -222,26 +234,5 @@ export const chatRouter = {
 			.returning();
 		if (!message) throw new Error("Insert returned no row");
 		return toMessage(message, userId, await storage.signedUrls([path]));
-	}),
-
-	setAppointment: authed.chat.setAppointment.handler(async ({ context, input, errors }) => {
-		const { db, userId } = context;
-		const room = await loadRoom(db, input.roomId, userId);
-		if (!room) throw errors.NOT_FOUND();
-		if (room.myRole !== "host") throw errors.NOT_HOST();
-		await db.transaction(async (tx) => {
-			await tx
-				.update(chatRooms)
-				.set({ appointmentAt: input.at, appointmentSpot: input.spot })
-				.where(eq(chatRooms.id, room.id));
-			await tx.insert(chatMessages).values({
-				roomId: room.id,
-				senderId: userId,
-				body: `약속을 정했어요 · ${kstFormat.format(new Date(input.at))} · ${input.spot}`,
-			});
-		});
-		const updated = await loadRoom(db, room.id, userId);
-		if (!updated) throw errors.NOT_FOUND();
-		return roomView(db, context.storage, updated, userId);
 	}),
 };

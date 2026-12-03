@@ -37,11 +37,13 @@ export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params
 								<span className="text-[11px] leading-[15px] font-bold text-brand/50">
 									{postCategoryLabels[data.post.category]}
 								</span>
-								<h2 className="text-xl leading-[29px] font-bold">{data.post.title}</h2>
+								<h2 className="text-xl leading-[29px] font-bold [overflow-wrap:anywhere]">
+									{data.post.title}
+								</h2>
 								<p className="text-xs leading-[17px] text-muted-foreground">
 									{data.post.authorName} · {dayjs(data.post.createdAt).fromNow()}
 								</p>
-								<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep">
+								<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
 									{data.post.body}
 								</p>
 								<div>
@@ -65,7 +67,7 @@ export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params
 													<b className="font-bold text-foreground">{comment.authorName}</b>
 													{comment.isMine && " (나)"} · {dayjs(comment.createdAt).fromNow()}
 												</span>
-												<p className="text-sm leading-5 whitespace-pre-wrap break-keep">
+												<p className="text-sm leading-5 whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
 													{comment.body}
 												</p>
 											</li>

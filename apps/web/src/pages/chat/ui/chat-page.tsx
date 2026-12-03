@@ -6,8 +6,8 @@ import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { type ChatRoom, MessageBubble, useChatRealtime, useChatRoomQuery } from "@/entities/chat";
 import { FacilityInfo, useFacilityQuery } from "@/entities/facility";
 import { formatPartyDay } from "@/entities/party";
-import { AppointmentDialog } from "@/features/chat/appointment";
 import { MessageComposer } from "@/features/chat/send";
+import { JoinRequestCard } from "@/features/party/join";
 import { dayjs } from "@/shared/lib";
 import {
 	Dialog,
@@ -85,7 +85,7 @@ function ChatThread({ room }: { room: ChatRoom }) {
 		if (count > 0) bottomRef.current?.scrollIntoView({ block: "end" });
 	}, [count]);
 
-	const { party, appointment } = room;
+	const { party } = room;
 
 	return (
 		<div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6">
@@ -129,71 +129,19 @@ function ChatThread({ room }: { room: ChatRoom }) {
 				})}
 			</ol>
 
-			{appointment ? (
-				<section className="mx-5 flex flex-col gap-2 rounded-2xl bg-card px-4 py-[18px]">
-					<h2 className="text-sm leading-[22px] font-medium">함께할 약속이 정해졌어요</h2>
-					<p className="text-[13px] leading-[18px] text-foreground/80">
-						{formatPartyDay(appointment.at)} {dayjs(appointment.at).format("A h:mm")} ·{" "}
-						{appointment.spot}
-					</p>
-					<div className="flex items-center justify-between gap-2">
-						<span className="truncate text-xs leading-[17px] text-muted-foreground">
-							{party.place}
-						</span>
-						<div className="flex shrink-0 gap-1.5">
-							{room.myRole === "host" && (
-								<AppointmentDialog
-									roomId={room.id}
-									current={appointment}
-									partyStartsAt={party.startsAt}
-									className={chipClass}
-								/>
-							)}
-							<PlaceDialog facilityId={party.facilityId} plain>
-								<span className={chipClass}>약속 장소 보기</span>
-							</PlaceDialog>
-						</div>
-					</div>
-				</section>
-			) : (
-				room.myRole === "host" && (
-					<section className="mx-5 flex items-center justify-between gap-2 rounded-2xl bg-card px-4 py-3.5">
-						<p className="text-[13px] leading-[18px] text-muted-foreground">
-							이야기가 됐으면 약속을 정해보세요.
-						</p>
-						<AppointmentDialog
-							roomId={room.id}
-							current={null}
-							partyStartsAt={party.startsAt}
-							className={chipClass}
-						/>
-					</section>
-				)
-			)}
+			<JoinRequestCard room={room} />
 			<div ref={bottomRef} />
 		</div>
 	);
 }
 
-const chipClass =
-	"inline-flex items-center rounded-lg bg-secondary px-2.5 py-[5px] text-xs leading-[17px] font-medium text-black";
-
 /** 누르면 모임 장소(공공시설)의 운영 시간·요금·예약 링크가 창으로 뜹니다. */
-function PlaceDialog({
-	facilityId,
-	plain = false,
-	children,
-}: {
-	facilityId: string | null;
-	/** true면 카드 모양 없이 children만 버튼으로 씁니다. */
-	plain?: boolean;
-	children: ReactNode;
-}) {
+function PlaceDialog({ facilityId, children }: { facilityId: string | null; children: ReactNode }) {
 	return (
 		<Dialog>
 			<DialogTrigger
 				aria-label="모임 장소 이용 정보 보기"
-				className={plain ? "" : "flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left"}
+				className="flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left"
 			>
 				{children}
 			</DialogTrigger>

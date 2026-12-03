@@ -1,1 +1,1 @@
-export type { Facility } from "@app/contract";
+export type { Facility, FacilitySort } from "@app/contract";

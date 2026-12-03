@@ -1,6 +1,7 @@
 import { os } from "./orpc";
 import { chatRouter } from "./routers/chat";
 import { facilityRouter } from "./routers/facility";
+import { feedbackRouter } from "./routers/feedback";
 import { partyRouter } from "./routers/party";
 import { postRouter } from "./routers/post";
 import { profileRouter } from "./routers/profile";
@@ -16,4 +17,5 @@ export const router = os.router({
 	post: postRouter,
 	record: recordRouter,
 	chat: chatRouter,
+	feedback: feedbackRouter,
 });

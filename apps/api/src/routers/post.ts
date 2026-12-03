@@ -36,7 +36,13 @@ export const postRouter = {
 					pattern ? or(ilike(posts.title, pattern), ilike(posts.body, pattern)) : undefined,
 				),
 			)
-			.orderBy(desc(posts.createdAt));
+			.orderBy(
+				...{
+					latest: [desc(posts.createdAt)],
+					likes: [desc(posts.likeCount), desc(posts.createdAt)],
+					comments: [desc(posts.commentCount), desc(posts.createdAt)],
+				}[input.sort],
+			);
 	}),
 
 	create: authed.post.create.handler(async ({ context, input }) => {

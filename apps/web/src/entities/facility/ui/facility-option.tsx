@@ -21,7 +21,18 @@ export function FacilityOption({ facility, name, selected, onSelect }: FacilityO
 				onChange={onSelect}
 				className="sr-only"
 			/>
-			<span className="text-sm leading-5 font-bold">{facility.name}</span>
+			<span className="flex items-baseline justify-between gap-2">
+				<span className="text-sm leading-5 font-bold [overflow-wrap:anywhere]">
+					{facility.name}
+				</span>
+				{facility.rating && (
+					<span className="shrink-0 text-xs leading-[17px] text-muted-foreground">
+						<span aria-hidden>★</span>
+						<span className="sr-only">별점</span> {facility.rating.average.toFixed(1)} · 후기{" "}
+						{facility.rating.count}
+					</span>
+				)}
+			</span>
 			<span className="text-xs leading-[17px] text-muted-foreground">
 				{[facility.area, facility.access, facility.type !== "기타" && facility.type]
 					.filter(Boolean)

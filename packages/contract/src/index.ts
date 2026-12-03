@@ -2,7 +2,11 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { chatContract } from "./chat";
 import { facilityContract } from "./facility";
+import { feedbackContract } from "./feedback";
 import { partyContract } from "./party";
+
+export { categoryFromText, SPORT_RULES, sportFromText } from "./party-guess";
+
 import { postContract } from "./post";
 import { profileContract } from "./profile";
 import { recordContract } from "./record";
@@ -24,6 +28,7 @@ export const contract = {
 	post: postContract,
 	record: recordContract,
 	chat: chatContract,
+	feedback: feedbackContract,
 };
 
 export type Contract = typeof contract;
@@ -35,8 +40,6 @@ export {
 	signUpInputSchema,
 } from "./auth";
 export {
-	appointmentInputSchema,
-	appointmentSchema,
 	type ChatMessage,
 	type ChatRoom,
 	type ChatRoomSummary,
@@ -44,17 +47,35 @@ export {
 	chatMessageSchema,
 	chatRoomSchema,
 	chatSendInputSchema,
+	type GuestStatus,
+	guestStatusSchema,
 	MAX_CHAT_IMAGE_BYTES,
 } from "./chat";
-export { type Facility, facilitySchema } from "./facility";
+export { type Facility, type FacilitySort, facilitySchema, facilitySortSchema } from "./facility";
 export {
+	type Attendance,
+	type Concern,
+	concernSchema,
+	FEEDBACK_DAYS,
+	type FeedbackTarget,
+	feedbackSubmitInputSchema,
+	type Praise,
+	type PublicRecord,
+	praiseSchema,
+} from "./feedback";
+export {
+	type JoinMode,
+	joinModeSchema,
 	type Party,
 	type PartyCategory,
 	type PartyCreateInput,
 	type PartyDetail,
+	type PartySort,
 	partyCategorySchema,
 	partyCreateInputSchema,
+	partyJoinInputSchema,
 	partySchema,
+	partySortSchema,
 	type Sport,
 	sportSchema,
 } from "./party";
@@ -64,9 +85,11 @@ export {
 	commentSchema,
 	type Post,
 	type PostCategory,
+	type PostSort,
 	postCategorySchema,
 	postCreateInputSchema,
 	postSchema,
+	postSortSchema,
 } from "./post";
 export { type Profile, profileSchema } from "./profile";
 export {

@@ -28,6 +28,7 @@ scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입 (실제
 scripts/import-facilities.ts  공공시설 엑셀 → facilities 적재
 scripts/lib/facility-rows.ts  원본 행 정리·목적 분류(순수 함수, 테스트 있음)
 data/                공공데이터 원본 엑셀 (data.go.kr 15013117)
+src/attendance.ts    출석(노쇼 확정 규칙)과 공개 기록(출석, 시설 수, 받은 칭찬)
 src/geo.ts           거리 계산 SQL, "도보 N분" 같은 표시 규칙
 test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
@@ -53,11 +54,21 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 장소에서 20km 안의 시설에서 열리는 모임만 보여줍니다.
 
 **AI 추천:** `facility.recommend`가 목적·종목·인원에 맞는 가까운 후보 12곳을 뽑아
+(종목을 안 골랐으면 모임 글에서 계약의 `sportFromText`로 짐작해 그 종목만)
 Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 구조화 출력(JSON)으로
 최대 3곳과 이유를 받습니다(`src/recommend.ts`). 응답에서 후보에 없는 id는 버려서 AI가
 없는 시설을 지어낼 수 없습니다. 사용자가 쓴 모임 글은 따옴표 안 자료로만 프롬프트에
 넣습니다. Gemini가 실패하거나 형식이 틀리면 `AI_UNAVAILABLE`(503)이고, 웹은 거리순 추천을
 그대로 씁니다. AI 클라이언트는 `AppDeps.ai`로 주입하고 테스트는 `fakeAi`를 씁니다.
+
+**참여 방식:** 모임은 `join_mode`가 `instant`(자리가 있으면 바로 참여)이거나
+`approval`(기본값)입니다. 승인제에서 `party.join`은 `party_requests`에 신청을 만들고(정원을
+차지하지 않음) 모임장과 대화방을 열어 한마디를 첫 메시지로 보냅니다. 모임장이
+`party.approve`하면 신청을 지우고 `party_members`로 옮기며(모임 행을 잠가 정원 초과를 막음),
+`party.reject`하면 `rejected`로 남아 다시 신청할 수 없습니다(`REJECTED`). `party.leave`는
+신청 중이면 신청을 거둡니다. 만날 곳(`parties.meeting_point`)은 모임장과 확정된 참여자에게만
+줍니다. 그래서 `selectParties`(목록)는 이 칸을 고르지 않고, 상세(`partyDetail`)와 대화방
+(`loadRoom`)이 역할을 보고 줍니다. 모임은 이미 시작한 시간으로 열 수 없습니다(계약의 refine).
 
 **채팅:** 대화방은 모임 하나 × 참여하려는 사람 하나(`chat_rooms`)이고, 방에 속한 두 사람
 (그 사람과 모임장)만 볼 수 있습니다(`loadRoom`). 실시간은 Supabase Realtime의
@@ -72,6 +83,16 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 **기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
 별점 1~5와 한 줄 글이고, 방문 기록에 있는 시설에만 남길 수 있습니다(아니면
 `NOT_VISITED`, 403). `record.createReview`는 확인 전에 끝난 모임을 먼저 방문 기록으로 옮깁니다.
+혼자 연 모임(인원 1명)은 방문 기록이 되지 않습니다.
+
+**출석과 평가:** 모임이 끝나고 7일 안에 함께한 사람(모임장·확정된 참여자)끼리
+`feedback.submit`으로 칭찬(`praises`), 아쉬운 점(`concerns`, 누구에게도 보여주지 않음),
+"안 왔어요"(`no_show`)를 남깁니다(`party_feedback`, 보낸 사람 → 받은 사람마다 한 행).
+노쇼는 모임장 1명 또는 참여자 2명이 표시하면 확정되고, 그 모임은 결석이 되며 방문
+기록(도장)이 지워지고 다시 생기지 않습니다. 출석 = 끝난 함께한 모임(인원 2명 이상) 중
+결석이 아닌 수 / 전체(`src/attendance.ts`). 기록 탭(`record.overview`)은 출석, 시설별 도장
+(`stamps`), 받은 칭찬을 주고, 모임장은 신청을 볼 때 손님의 같은 기록(`chat.room`의
+`guestRecord`)을, 모임 상세는 참여자마다 출석을 봅니다.
 
 **인증:** 웹이 Supabase Auth로 로그인하고 `Authorization: Bearer <access token>`을
 보냅니다. `src/auth.ts`가 서명을 검증해 `context.userId`를 채웁니다. 가입하면

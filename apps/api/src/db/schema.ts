@@ -1,7 +1,11 @@
 // Drizzle table definitions (Supabase Postgres). Add tables here, then run `bun run db:generate`.
 import {
+	type Concern,
+	type JoinMode,
+	joinModeSchema,
 	type PartyCategory,
 	type PostCategory,
+	type Praise,
 	partyCategorySchema,
 	postCategorySchema,
 	type Sport,
@@ -126,6 +130,10 @@ export const parties = pgTable(
 		memberCount: integer("member_count").notNull().default(1),
 		capacity: integer("capacity").notNull(),
 		tags: jsonb("tags").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+		/** instant: 자리가 있으면 바로 참여, approval: 신청 → 모임장이 확정. */
+		joinMode: text("join_mode").$type<JoinMode>().notNull().default("approval"),
+		/** 시설 안에서 만날 곳(예: "정문 앞 벤치"). 모임장과 확정된 참여자에게만 보입니다. */
+		meetingPoint: text("meeting_point"),
 		createdAt: createdAt(),
 	},
 	(t) => [
@@ -133,6 +141,7 @@ export const parties = pgTable(
 		index("parties_host_id_idx").on(t.hostId),
 		index("parties_facility_id_idx").on(t.facilityId),
 		check("parties_category_check", oneOf(t.category, partyCategorySchema.options)),
+		check("parties_join_mode_check", oneOf(t.joinMode, joinModeSchema.options)),
 		check("parties_time_check", sql`${t.endsAt} > ${t.startsAt}`),
 		// 계약과 같은 범위(나를 포함해 2~20명). 인원은 모임장 1명부터 정원까지.
 		check("parties_capacity_check", sql`${t.capacity} between 2 and 20`),
@@ -156,6 +165,62 @@ export const partyMembers = pgTable(
 	(t) => [
 		primaryKey({ columns: [t.partyId, t.userId] }),
 		index("party_members_user_id_idx").on(t.userId),
+	],
+).enableRLS();
+
+/**
+ * 승인제 모임의 참여 신청. 확정되면 행을 지우고 party_members로 옮기고, 거절되면
+ * rejected로 남아 다시 신청할 수 없습니다. 신청 중에는 정원을 차지하지 않습니다.
+ */
+export const partyRequests = pgTable(
+	"party_requests",
+	{
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		/** 신청할 때 남긴 한마디. 없으면 빈 문자열. */
+		message: text("message").notNull().default(""),
+		status: text("status").$type<"pending" | "rejected">().notNull().default("pending"),
+		createdAt: createdAt(),
+	},
+	// 기본 키(party_id, user_id)가 모임별 조회를, 이 인덱스가 "내가 신청한 모임"을 맡습니다.
+	(t) => [
+		primaryKey({ columns: [t.partyId, t.userId] }),
+		index("party_requests_user_id_idx").on(t.userId),
+		check("party_requests_status_check", sql`${t.status} in ('pending', 'rejected')`),
+	],
+).enableRLS();
+
+/**
+ * 끝난 모임에서 함께한 사람에게 남긴 평가(보낸 사람 → 받은 사람, 모임마다 한 번).
+ * 칭찬은 받은 사람의 기록에 보이고, 아쉬운 점(concerns)은 누구에게도 보여주지 않습니다.
+ * 노쇼는 모임장 1명 또는 참여자 2명이 표시하면 결석으로 확정됩니다(`src/attendance.ts`).
+ */
+export const partyFeedback = pgTable(
+	"party_feedback",
+	{
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		fromUserId: uuid("from_user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		toUserId: uuid("to_user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		noShow: boolean("no_show").notNull().default(false),
+		praises: jsonb("praises").$type<Praise[]>().notNull().default(sql`'[]'::jsonb`),
+		concerns: jsonb("concerns").$type<Concern[]>().notNull().default(sql`'[]'::jsonb`),
+		createdAt: createdAt(),
+	},
+	// 기본 키가 "이 모임에 내가 보낸 평가"를, 인덱스가 "내가 받은 평가"를 맡습니다.
+	(t) => [
+		primaryKey({ columns: [t.partyId, t.fromUserId, t.toUserId] }),
+		index("party_feedback_to_user_id_idx").on(t.toUserId),
+		check("party_feedback_not_self_check", sql`${t.fromUserId} <> ${t.toUserId}`),
 	],
 ).enableRLS();
 
@@ -269,8 +334,6 @@ export const chatRooms = pgTable(
 		guestId: uuid("guest_id")
 			.notNull()
 			.references(() => profiles.id, { onDelete: "cascade" }),
-		appointmentAt: timestamp("appointment_at"),
-		appointmentSpot: text("appointment_spot"),
 		createdAt: createdAt(),
 	},
 	// 유일 키(party_id, guest_id)가 모임별 조회를, 이 인덱스가 "내가 손님인 방"을 맡습니다.

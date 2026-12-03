@@ -1,1 +1,1 @@
-export type { Comment, Post, PostCategory } from "@app/contract";
+export type { Comment, Post, PostCategory, PostSort } from "@app/contract";

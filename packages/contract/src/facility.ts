@@ -40,9 +40,15 @@ export const facilitySchema = z.object({
 	amenities: z.string().nullable(),
 	/** 관리하는 기관. 예: "고양시청" */
 	manager: z.string().nullable(),
+	/** 후기 별점 평균(소수 한 자리)과 후기 수. 후기가 없으면 null. */
+	rating: z.object({ average: z.number(), count: z.number().int().min(1) }).nullable(),
 });
 
 export type Facility = z.infer<typeof facilitySchema>;
+
+/** 시설 목록 정렬. distance: 가까운 순, rating: 가까운 후보 중 별점 높은 순(후기 없는 곳은 뒤). */
+export const facilitySortSchema = z.enum(["distance", "rating"]);
+export type FacilitySort = z.infer<typeof facilitySortSchema>;
 
 export const facilityListInputSchema = z.object({
 	category: partyCategorySchema.optional(),
@@ -54,6 +60,7 @@ export const facilityListInputSchema = z.object({
 	limit: z.coerce.number().int().min(1).max(50).default(20),
 	/** 이 인원 이상 쓸 수 있는 곳만. 수용 인원을 모르는 곳은 남깁니다. */
 	minCapacity: z.coerce.number().int().min(1).optional(),
+	sort: facilitySortSchema.default("distance"),
 });
 
 export const facilityRecommendInputSchema = z.object({

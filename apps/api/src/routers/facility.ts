@@ -1,5 +1,5 @@
-import type { PartyCategory, Sport } from "@app/contract";
-import { and, asc, eq, gte, ilike, isNull, or } from "drizzle-orm";
+import { type PartyCategory, type Sport, sportFromText } from "@app/contract";
+import { and, asc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
 import { AiUnavailableError } from "../ai";
 import { type Db, schema } from "../db";
 import { describeFee } from "../facility-format";
@@ -8,7 +8,10 @@ import { authed } from "../orpc";
 import { buildPrompt, parsePicks, picksResponseSchema } from "../recommend";
 import { myPlace } from "./profile";
 
-const { facilities: f } = schema;
+const { facilities: f, reviews } = schema;
+
+/** 별점순으로 볼 때 살펴보는 가까운 시설 수(먼 동네의 별점 높은 곳이 앞에 오지 않게). */
+const RATING_POOL = 30;
 
 /** AI에게 보여 줄 가까운 후보 수. */
 const CANDIDATES = 12;
@@ -35,6 +38,12 @@ const SPORT_LABELS: Record<Sport, string> = {
 	indoor: "체육관·실내 운동",
 	other: "기타 운동",
 };
+
+/**
+ * 후기 하위 쿼리에서 바깥 시설의 id. Drizzle은 표 하나만 고르는 쿼리에서 칸 이름 앞의 표
+ * 이름을 떼서(`"id"`), 하위 쿼리 안에서는 reviews.id로 읽힙니다. 그래서 표 이름까지 적습니다.
+ */
+const facilityIdColumn = sql`${sql.identifier("facilities")}.${sql.identifier("id")}`;
 
 /** 계약의 `Facility`를 만드는 데 필요한 칸들 + 내 장소에서의 거리. */
 function selectFacilities(db: Db, from: Point) {
@@ -64,6 +73,12 @@ function selectFacilities(db: Db, from: Point) {
 			applyMethod: f.applyMethod,
 			amenities: f.amenities,
 			manager: f.manager,
+			ratingAverage: sql<number | null>`(
+				select round(avg(r.rating), 1)::float8 from ${reviews} r where r.facility_id = ${facilityIdColumn}
+			)`,
+			ratingCount: sql<number>`(
+				select count(*)::int from ${reviews} r where r.facility_id = ${facilityIdColumn}
+			)`,
 		})
 		.from(f);
 	return { query, distanceMeters };
@@ -71,9 +86,23 @@ function selectFacilities(db: Db, from: Point) {
 
 type FacilityRow = Awaited<ReturnType<typeof selectFacilities>["query"]>[number];
 
-function toFacility({ sido, sigungu, dong, isPaid, fee, feeUnitHours, ...row }: FacilityRow) {
+function toFacility({
+	sido,
+	sigungu,
+	dong,
+	isPaid,
+	fee,
+	feeUnitHours,
+	ratingAverage,
+	ratingCount,
+	...row
+}: FacilityRow) {
 	return {
 		...row,
+		rating:
+			ratingCount > 0 && ratingAverage !== null
+				? { average: Number(ratingAverage), count: Number(ratingCount) }
+				: null,
 		area: describeArea({ sido, sigungu, dong }),
 		access: describeAccess(row.distanceMeters),
 		feeText: describeFee({ isPaid, fee, feeUnitHours }),
@@ -112,19 +141,31 @@ export const facilityRouter = {
 				),
 			)
 			.orderBy(asc(distanceMeters))
-			.limit(input.limit);
-		return rows.map(toFacility);
+			// 별점순은 가까운 후보를 넉넉히(최소 RATING_POOL곳) 본 뒤 그 안에서 고릅니다.
+			.limit(input.sort === "rating" ? Math.max(input.limit, RATING_POOL) : input.limit);
+		const list = rows.map(toFacility);
+		if (input.sort === "rating") {
+			// 후기 없는 곳은 뒤로, 같은 별점이면 가까운 순서(정렬은 안정적)를 그대로 둡니다.
+			list.sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0));
+		}
+		return list.slice(0, input.limit);
 	}),
 
 	recommend: authed.facility.recommend.handler(async ({ context, input, errors }) => {
 		const place = await myPlace(context.db, context.userId);
 		const { query, distanceMeters } = selectFacilities(context.db, place);
+		// 종목을 안 골랐으면 글("탁구 칠 분…")에서 짐작해, 다른 종목 시설이 후보에 끼지 않게 합니다.
+		const sport =
+			input.sport ??
+			(input.category === "sports"
+				? (sportFromText(`${input.title} ${input.description}`) ?? undefined)
+				: undefined);
 		const candidates = (
 			await query
 				.where(
 					and(
 						eq(f.category, input.category),
-						input.sport ? eq(f.sport, input.sport) : undefined,
+						sport ? eq(f.sport, sport) : undefined,
 						input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,
 					),
 				)
@@ -136,7 +177,7 @@ export const facilityRouter = {
 		const prompt = buildPrompt(
 			{
 				categoryLabel: CATEGORY_LABELS[input.category],
-				sportLabel: input.sport ? SPORT_LABELS[input.sport] : undefined,
+				sportLabel: sport ? SPORT_LABELS[sport] : undefined,
 				title: input.title,
 				description: input.description,
 				capacity: input.capacity,
