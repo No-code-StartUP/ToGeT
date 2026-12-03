@@ -1,6 +1,8 @@
 // 데모용: 시설 건물마다 네이버 이미지 검색(NAVER API HUB) 결과 썸네일을 붙입니다.
 // `bun run db:fetch-photos` (사진 없는 건물만), `-- --region=고양시`(시·군·구 일부만),
 // `-- --force`(이미 있는 사진도 다시). 사진 원본 주소를 출처로 함께 저장해 화면에서 링크합니다.
+// 한 번 돌릴 때 검색은 최대 `MAX_CALLS`번(기본 500, `-- --max=1000`으로 바꿈)이라, 실수로 돌려도
+// 그 이상은 부르지 않습니다. 사진 없는 건물만 고르므로 다시 돌리면 이어서 받습니다.
 
 import { and, eq, isNotNull, isNull, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -16,6 +18,7 @@ const arg = (name: string) =>
 	process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? undefined;
 const force = process.argv.includes("--force");
 const region = arg("region");
+const MAX_CALLS = Number(arg("max") ?? 500);
 
 const NAVER_ID = env("NAVER_CLIENT_ID");
 const NAVER_SECRET = env("NAVER_CLIENT_SECRET");
@@ -52,8 +55,15 @@ const buildings = await db
 	);
 console.log(`사진을 찾을 건물 ${buildings.length}곳`);
 
+const todo = buildings.slice(0, MAX_CALLS);
+if (todo.length < buildings.length) {
+	console.log(
+		`이번에는 ${todo.length}곳만 찾습니다(최대 ${MAX_CALLS}번). 나머지는 다시 돌리면 이어서 받아요.`,
+	);
+}
+
 let found = 0;
-for (const [i, { venue, sigungu }] of buildings.entries()) {
+for (const [i, { venue, sigungu }] of todo.entries()) {
 	const image = await searchImage(`${cityOf(sigungu)} ${venue}`);
 	if (image) {
 		found++;
@@ -62,7 +72,7 @@ for (const [i, { venue, sigungu }] of buildings.entries()) {
 			.set({ photoUrl: image.thumbnail, photoSource: image.link })
 			.where(and(eq(f.venue, venue), eq(f.sigungu, sigungu)));
 	}
-	if ((i + 1) % 50 === 0) console.log(`${i + 1}/${buildings.length}…`);
+	if ((i + 1) % 50 === 0) console.log(`${i + 1}/${todo.length}…`);
 }
-console.log(`사진을 붙인 건물 ${found}/${buildings.length}곳`);
+console.log(`사진을 붙인 건물 ${found}/${todo.length}곳`);
 await client.end();
