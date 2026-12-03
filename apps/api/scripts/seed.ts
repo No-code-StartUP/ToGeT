@@ -207,15 +207,16 @@ const partyRows: (typeof schema.parties.$inferInsert)[] = [
 		createdAt: minutesAgo(180),
 	},
 	{
-		// 그저께 끝난 모임. 데모 계정이 출석했고, 아직 함께한 이웃 평가를 남기지 않았습니다.
+		// 지난주(4일 전) 끝난 모임. 데모 계정이 출석했고, 아직 함께한 이웃 평가도 시설 후기도
+		// 남기지 않았습니다(사용성 테스트 과제 7). 시드를 다시 돌리면 이 상태로 되돌아갑니다.
 		id: "seed-past-badminton",
 		title: "퇴근 후 배드민턴 한 게임",
 		category: "sports",
 		hostId: host("주말랠리"),
 		...badminton,
 		description: "가볍게 복식 두세 게임 했어요.",
-		startsAt: kst(-2, 19),
-		endsAt: kst(-2, 21),
+		startsAt: kst(-4, 19),
+		endsAt: kst(-4, 21),
 		capacity: 4,
 		tags: [],
 	},
@@ -417,10 +418,13 @@ await upsert(schema.posts, posts);
 await upsert(schema.visits, visits);
 await upsert(schema.reviews, reviews);
 await upsert(schema.chatRooms, [room, requestRoom]);
-// 지난 배드민턴에서 데모 계정이 받은 칭찬 도장.
+// 지난 배드민턴: 테스트에서 남긴 평가와, 기록 탭을 열 때 생긴 방문 기록·후기를 지워서
+// 다시 "평가하기"와 "한 줄 후기"가 뜨게 합니다(후기는 방문 기록을 지우면 함께 지워짐).
 await db
 	.delete(schema.partyFeedback)
 	.where(eq(schema.partyFeedback.partyId, "seed-past-badminton"));
+await db.delete(schema.visits).where(eq(schema.visits.partyId, "seed-past-badminton"));
+// 지난 배드민턴에서 데모 계정이 받은 칭찬 도장.
 await db.insert(schema.partyFeedback).values([
 	{
 		partyId: "seed-past-badminton",
