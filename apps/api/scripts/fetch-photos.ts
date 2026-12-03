@@ -1,6 +1,6 @@
-// 데모용: 시설 건물마다 카카오(다음) 이미지 검색 1등 썸네일을 붙입니다.
+// 데모용: 시설 건물마다 네이버 이미지 검색(NAVER API HUB) 결과 썸네일을 붙입니다.
 // `bun run db:fetch-photos` (사진 없는 건물만), `-- --region=고양시`(시·군·구 일부만),
-// `-- --force`(이미 있는 사진도 다시). 사진 출처(원문 주소)를 함께 저장해 화면에서 링크합니다.
+// `-- --force`(이미 있는 사진도 다시). 사진 원본 주소를 출처로 함께 저장해 화면에서 링크합니다.
 
 import { and, eq, isNotNull, isNull, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -17,23 +17,26 @@ const arg = (name: string) =>
 const force = process.argv.includes("--force");
 const region = arg("region");
 
-const KEY = env("KAKAO_REST_KEY");
+const NAVER_ID = env("NAVER_CLIENT_ID");
+const NAVER_SECRET = env("NAVER_CLIENT_SECRET");
 const client = postgres(env("DIRECT_DATABASE_URL"), { max: 1 });
 const db = drizzle(client, { schema });
 const f = schema.facilities;
 
-type ImageDoc = { thumbnail_url: string; doc_url: string; width: number; height: number };
+type ImageItem = { thumbnail: string; link: string; sizewidth: string; sizeheight: string };
 
 /** "고양시 덕양구" → "고양시", 검색어를 짧고 정확하게. */
 const cityOf = (sigungu: string) => sigungu.split(" ")[0] ?? sigungu;
 
-async function searchImage(query: string): Promise<ImageDoc | null> {
-	const url = `https://dapi.kakao.com/v2/search/image?size=5&query=${encodeURIComponent(query)}`;
-	const res = await fetch(url, { headers: { Authorization: `KakaoAK ${KEY}` } });
-	if (!res.ok) throw new Error(`카카오 이미지 검색 실패 ${res.status}: ${await res.text()}`);
-	const { documents } = (await res.json()) as { documents: ImageDoc[] };
+async function searchImage(query: string): Promise<ImageItem | null> {
+	const url = `https://naverapihub.apigw.ntruss.com/search/v1/image?display=5&query=${encodeURIComponent(query)}`;
+	const res = await fetch(url, {
+		headers: { "X-NCP-APIGW-API-KEY-ID": NAVER_ID, "X-NCP-APIGW-API-KEY": NAVER_SECRET },
+	});
+	if (!res.ok) throw new Error(`네이버 이미지 검색 실패 ${res.status}: ${await res.text()}`);
+	const { items } = (await res.json()) as { items: ImageItem[] };
 	// 가로 사진(건물 외관일 가능성이 큼)을 먼저.
-	return documents.find((d) => d.width >= d.height) ?? documents[0] ?? null;
+	return items.find((d) => Number(d.sizewidth) >= Number(d.sizeheight)) ?? items[0] ?? null;
 }
 
 const buildings = await db
@@ -56,7 +59,7 @@ for (const [i, { venue, sigungu }] of buildings.entries()) {
 		found++;
 		await db
 			.update(f)
-			.set({ photoUrl: image.thumbnail_url, photoSource: image.doc_url })
+			.set({ photoUrl: image.thumbnail, photoSource: image.link })
 			.where(and(eq(f.venue, venue), eq(f.sigungu, sigungu)));
 	}
 	if ((i + 1) % 50 === 0) console.log(`${i + 1}/${buildings.length}…`);

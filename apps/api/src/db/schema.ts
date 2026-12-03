@@ -109,7 +109,7 @@ export const facilities = pgTable(
 		 * 모임·기록이 있을 수 있어서) false로 두며, 추천·검색·지역 고르기에서 뺍니다.
 		 */
 		active: boolean("active").notNull().default(true),
-		/** 데모용 건물 사진(검색 썸네일 주소)과 그 사진이 실린 원문 주소. `db:fetch-photos`가 채움. */
+		/** 데모용 건물 사진(검색 썸네일 주소)과 원본 사진 주소. `db:fetch-photos`가 채움. */
 		photoUrl: text("photo_url"),
 		photoSource: text("photo_source"),
 	},
