@@ -34,7 +34,9 @@ test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 ```
 
 **DB:** Supabase Postgres. 트랜잭션 풀러(`DATABASE_URL`, 6543)에 작은 연결
-묶음(최대 3개, prepared statement 끔)을 열어 함수 인스턴스 안에서 재사용합니다(`src/db/index.ts`). 모든 테이블에
+묶음(최대 3개, prepared statement 끔, 파이프라이닝 끔)을 열어 함수 인스턴스 안에서 재사용합니다(`src/db/index.ts`).
+트랜잭션 풀러는 한 연결에 겹쳐 보낸 쿼리를 처리하지 못해서, `max_pipeline: 1`을 빼면 동시 쿼리가
+3개를 넘는 요청이 멈춥니다(테스트의 PGlite에서는 재현되지 않음). 모든 테이블에
 RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
 수 없습니다. 데이터는 항상 이 API를 거칩니다.
 
