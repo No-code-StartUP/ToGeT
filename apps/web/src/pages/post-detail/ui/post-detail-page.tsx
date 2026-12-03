@@ -32,7 +32,7 @@ export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params
 					</p>
 				) : (
 					<>
-						<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+						<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 							<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
 								<span className="text-[11px] leading-[15px] font-bold text-brand/50">
 									{postCategoryLabels[data.post.category]}

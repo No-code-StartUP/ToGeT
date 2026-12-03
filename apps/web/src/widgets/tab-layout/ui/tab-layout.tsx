@@ -30,7 +30,7 @@ export function TabLayout({ current, fab, children }: TabLayoutProps) {
 	return (
 		<AppScreen backgroundColor="var(--background)">
 			<div className="flex h-full flex-col">
-				<main className="flex-1 overflow-y-auto px-5 pt-[22px] pb-24">{children}</main>
+				<main className="relative flex-1 overflow-y-auto px-5 pt-[22px] pb-24">{children}</main>
 
 				<div className="relative">
 					{fab && (

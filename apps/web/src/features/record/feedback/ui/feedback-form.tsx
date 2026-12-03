@@ -31,7 +31,7 @@ export function FeedbackForm({ target, onDone }: { target: FeedbackTarget; onDon
 
 	return (
 		<div className="flex h-full flex-col">
-			<div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+			<div className="relative flex flex-1 flex-col gap-4 overflow-y-auto p-5">
 				<p className="text-[13px] leading-[18px] text-muted-foreground">
 					<b className="font-bold text-foreground">{target.party.place}</b> 모임은 어땠나요? 칭찬은
 					익명으로 전해져요.

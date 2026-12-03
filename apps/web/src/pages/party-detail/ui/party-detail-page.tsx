@@ -60,7 +60,7 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 function PartyBody({ detail }: { detail: PartyDetail }) {
 	const { party, members, facility, isFull, meetingPoint, meetingPointLocked } = detail;
 	return (
-		<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+		<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
 				<div className="flex items-center justify-between gap-2 text-[11px] leading-[15px]">
 					<span className="font-bold text-foreground/70">
