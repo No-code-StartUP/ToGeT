@@ -43,9 +43,13 @@ beforeAll(async () => {
 			companionCount: 5,
 		},
 	]);
-	await db
-		.insert(schema.reviews)
-		.values({ userId: meId, facilityId: "library", rating: 4, body: "오전이 한산해요" });
+	await db.insert(schema.reviews).values({
+		visitId: "v2",
+		userId: meId,
+		facilityId: "library",
+		rating: 4,
+		body: "오전이 한산해요",
+	});
 });
 
 describe("record API", () => {
@@ -61,7 +65,7 @@ describe("record API", () => {
 				{ facilityId: "gym", facilityName: "구민체육관", count: 1 },
 			],
 			praises: [],
-			reviewTarget: { facilityId: "gym", facilityName: "구민체육관" },
+			reviewTarget: { visitId: "v1", facilityId: "gym", facilityName: "구민체육관" },
 		});
 		expect(overview.visits.map((v) => [v.facilityName, v.visitedOn])).toEqual([
 			["구민체육관", "2026-10-25"],
@@ -69,15 +73,14 @@ describe("record API", () => {
 		]);
 	});
 
-	it("leaving a review clears the target", async () => {
-		const review = await clientAs(meId).record.createReview({
-			facilityId: "gym",
-			rating: 5,
-			body: "2층 탈의실이 더 한산해요",
-		});
+	it("leaving a review clears the target, and a visit takes only one review", async () => {
+		const input = { visitId: "v1", rating: 5, body: "2층 탈의실이 더 한산해요" };
+		const review = await clientAs(meId).record.createReview(input);
 		expect(review).toMatchObject({ facilityId: "gym", rating: 5 });
 		const overview = await clientAs(meId).record.overview();
 		expect(overview.reviewTarget).toBeNull();
+		const [again] = await safe(clientAs(meId).record.createReview(input));
+		expect(isDefinedError(again) && again.code).toBe("ALREADY_REVIEWED");
 	});
 
 	it("keeps other people's records separate", async () => {
@@ -88,33 +91,40 @@ describe("record API", () => {
 
 	it("rejects an empty review and a rating outside 1~5", async () => {
 		const me = clientAs(meId);
-		const [empty] = await safe(
-			me.record.createReview({ facilityId: "gym", rating: 3, body: "  " }),
-		);
+		const [empty] = await safe(me.record.createReview({ visitId: "v1", rating: 3, body: "  " }));
 		expect(empty).toMatchObject({ code: "BAD_REQUEST" });
 		for (const rating of [0, 6, 3.5]) {
-			const [bad] = await safe(
-				me.record.createReview({ facilityId: "gym", rating, body: "좋아요" }),
-			);
+			const [bad] = await safe(me.record.createReview({ visitId: "v1", rating, body: "좋아요" }));
 			expect(bad).toMatchObject({ code: "BAD_REQUEST" });
 		}
 	});
 
-	it("only accepts reviews for facilities I have visited", async () => {
-		await insertFacility("pool", { name: "구민수영장", venue: "구민수영장" });
-		const me = clientAs(meId);
-		// 다른 사람은 다녀왔지만(gym) 나는 안 간 곳, 아무도 안 간 곳, 없는 시설.
-		for (const facilityId of ["pool", "x"]) {
-			const [error] = await safe(me.record.createReview({ facilityId, rating: 4, body: "좋아요" }));
+	it("only accepts reviews for my own visits", async () => {
+		// 남의 방문(other), 없는 방문.
+		for (const visitId of ["other", "x"]) {
+			const [error] = await safe(
+				clientAs(meId).record.createReview({ visitId, rating: 4, body: "좋아요" }),
+			);
 			expect(isDefinedError(error) && error.code).toBe("NOT_VISITED");
 		}
-		const [other] = await safe(
-			clientAs(otherId).record.createReview({ facilityId: "library", rating: 4, body: "좋아요" }),
-		);
-		expect(isDefinedError(other) && other.code).toBe("NOT_VISITED");
 	});
 
-	it("counts a finished party as a visit before checking", async () => {
+	it("the database ties a review to that person's visit to that facility", async () => {
+		await insertFacility("pool", { name: "구민수영장", venue: "구민수영장" });
+		// 방문은 gym인데 후기는 pool, 남의 방문에 내 후기 → 외래키가 막습니다.
+		await expect(
+			db
+				.insert(schema.reviews)
+				.values({ visitId: "other", userId: otherId, facilityId: "pool", rating: 4, body: "x" }),
+		).rejects.toThrow();
+		await expect(
+			db
+				.insert(schema.reviews)
+				.values({ visitId: "other", userId: meId, facilityId: "gym", rating: 4, body: "x" }),
+		).rejects.toThrow();
+	});
+
+	it("turns a finished party into a visit I can review", async () => {
 		await insertFacility("hall", {
 			name: "주민센터 강당",
 			venue: "주민센터",
@@ -133,8 +143,12 @@ describe("record API", () => {
 			memberCount: 2,
 			capacity: 4,
 		});
+		// 기록 탭을 열면 끝난 모임이 방문 기록이 되고, 그 방문에 후기를 남깁니다.
+		const { visits } = await clientAs(otherId).record.overview();
+		const hall = visits.find((v) => v.facilityId === "hall");
+		expect(hall).toBeDefined();
 		const review = await clientAs(otherId).record.createReview({
-			facilityId: "hall",
+			visitId: hall?.id ?? "",
 			rating: 3,
 			body: "의자가 넉넉해요",
 		});
@@ -143,7 +157,9 @@ describe("record API", () => {
 
 	it("the database itself refuses values the contract forbids", async () => {
 		await expect(
-			db.insert(schema.reviews).values({ userId: meId, facilityId: "gym", rating: 9, body: "x" }),
+			db
+				.insert(schema.reviews)
+				.values({ visitId: "other", userId: otherId, facilityId: "gym", rating: 9, body: "x" }),
 		).rejects.toThrow();
 		const party = {
 			title: "잘못된 모임",

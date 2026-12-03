@@ -7,16 +7,16 @@ import { cn } from "@/shared/lib";
 import { Textarea } from "@/shared/ui";
 import { useCreateReview } from "../model/use-create-review";
 
-type ReviewFormProps = { facilityId: string; facilityName: string };
+type ReviewFormProps = { visitId: string; facilityName: string };
 
 const STARS = [1, 2, 3, 4, 5] as const;
 
-/** 다녀온 시설에 별점(1~5)과 한 줄 흔적을 남기는 카드. */
-export function ReviewForm({ facilityId, facilityName }: ReviewFormProps) {
+/** 다녀온 시설(방문 한 번)에 별점(1~5)과 한 줄 흔적을 남기는 카드. */
+export function ReviewForm({ visitId, facilityName }: ReviewFormProps) {
 	const id = useId();
 	const { register, control, handleSubmit, reset, formState } = useForm({
 		resolver: zodResolver(reviewCreateInputSchema),
-		defaultValues: { facilityId, rating: 0, body: "" },
+		defaultValues: { visitId, rating: 0, body: "" },
 	});
 	const { mutate, isPending } = useCreateReview(() => reset());
 

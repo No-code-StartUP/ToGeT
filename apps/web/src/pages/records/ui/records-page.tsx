@@ -78,8 +78,8 @@ function RecordContent({ overview }: { overview: RecordOverview }) {
 
 			{overview.reviewTarget && (
 				<ReviewForm
-					key={overview.reviewTarget.facilityId}
-					facilityId={overview.reviewTarget.facilityId}
+					key={overview.reviewTarget.visitId}
+					visitId={overview.reviewTarget.visitId}
 					facilityName={overview.reviewTarget.facilityName}
 				/>
 			)}

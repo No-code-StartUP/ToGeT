@@ -24,6 +24,11 @@ export function FacilityInfo({ facility }: { facility: Facility }) {
 				<p className="text-xs leading-[17px] text-muted-foreground">
 					{facility.address} · {facility.access}
 				</p>
+				{!facility.active && (
+					<p className="text-xs leading-[17px] text-destructive">
+						최신 공공데이터에 없는 시설이에요. 운영 여부를 기관에 먼저 확인해 주세요.
+					</p>
+				)}
 			</div>
 
 			<dl className="flex flex-col gap-1.5 text-[13px] leading-[18px]">

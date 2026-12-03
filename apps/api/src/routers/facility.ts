@@ -84,6 +84,7 @@ function selectFacilities(db: Db, from: Point) {
 			applyMethod: f.applyMethod,
 			amenities: f.amenities,
 			manager: f.manager,
+			active: f.active,
 			ratingAverage: sql<number | null>`(
 				select round(avg(r.rating), 1)::float8 from ${reviews} r where r.facility_id = ${facilityIdColumn}
 			)`,
@@ -136,6 +137,8 @@ export const facilityRouter = {
 		const rows = await query
 			.where(
 				and(
+					// 원본에서 빠진 시설은 추천·검색에 내지 않습니다(상세는 그대로 열림).
+					eq(f.active, true),
 					input.category ? eq(f.category, input.category) : undefined,
 					input.sport ? eq(f.sport, input.sport) : undefined,
 					input.minCapacity
@@ -175,6 +178,7 @@ export const facilityRouter = {
 			await query
 				.where(
 					and(
+						eq(f.active, true),
 						eq(f.category, input.category),
 						sport ? eq(f.sport, sport) : undefined,
 						input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,

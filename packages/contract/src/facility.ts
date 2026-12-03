@@ -40,6 +40,8 @@ export const facilitySchema = z.object({
 	amenities: z.string().nullable(),
 	/** 관리하는 기관. 예: "고양시청" */
 	manager: z.string().nullable(),
+	/** 가장 최근 공공데이터에 있으면 true. false면 운영 정보가 오래됐을 수 있습니다. */
+	active: z.boolean(),
 	/** 후기 별점 평균(소수 한 자리)과 후기 수. 후기가 없으면 null. */
 	rating: z.object({ average: z.number(), count: z.number().int().min(1) }).nullable(),
 });

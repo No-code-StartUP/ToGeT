@@ -316,6 +316,7 @@ const visits: (typeof schema.visits.$inferInsert)[] = [
 const reviews: (typeof schema.reviews.$inferInsert)[] = [
 	{
 		id: "seed-review-1",
+		visitId: "seed-visit-2",
 		userId: meId,
 		facilityId: studyRoom.facilityId,
 		rating: 5,

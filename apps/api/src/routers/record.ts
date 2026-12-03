@@ -97,14 +97,14 @@ export const recordRouter = {
 				.where(eq(visits.userId, context.userId))
 				.orderBy(asc(visits.visitedOn)),
 			context.db
-				.select({ facilityId: reviews.facilityId })
+				.select({ visitId: reviews.visitId })
 				.from(reviews)
 				.where(eq(reviews.userId, context.userId)),
 			publicRecord(context.db, context.userId),
 		]);
 
-		const reviewed = new Set(reviewRows.map((r) => r.facilityId));
-		const target = visitRows.findLast((v) => !reviewed.has(v.facilityId));
+		const reviewed = new Set(reviewRows.map((r) => r.visitId));
+		const target = visitRows.findLast((v) => !reviewed.has(v.id));
 
 		return {
 			attendance: mine.attendance,
@@ -113,7 +113,7 @@ export const recordRouter = {
 			neighborCount: visitRows.reduce((sum, v) => sum + v.companionCount, 0),
 			facilityCount: new Set(visitRows.map((v) => v.facilityId)).size,
 			reviewTarget: target
-				? { facilityId: target.facilityId, facilityName: target.facilityName }
+				? { visitId: target.id, facilityId: target.facilityId, facilityName: target.facilityName }
 				: null,
 			visits: visitRows.map(({ companionCount: _, ...visit }) => visit),
 		};
@@ -122,16 +122,27 @@ export const recordRouter = {
 	createReview: authed.record.createReview.handler(async ({ context, input, errors }) => {
 		// 끝난 모임은 overview를 열 때 방문 기록이 되므로, 여기서도 먼저 옮겨 둡니다.
 		await recordFinishedParties(context.db, context.userId);
-		const [visited] = await context.db
-			.select({ id: visits.id })
+		const [visit] = await context.db
+			.select({ id: visits.id, facilityId: visits.facilityId })
 			.from(visits)
-			.where(and(eq(visits.userId, context.userId), eq(visits.facilityId, input.facilityId)))
-			.limit(1);
-		if (!visited) throw errors.NOT_VISITED();
+			.where(and(eq(visits.id, input.visitId), eq(visits.userId, context.userId)));
+		if (!visit) throw errors.NOT_VISITED();
+		const [already] = await context.db
+			.select({ id: reviews.id })
+			.from(reviews)
+			.where(eq(reviews.visitId, visit.id));
+		if (already) throw errors.ALREADY_REVIEWED();
 
+		// 시설과 사람은 방문에서 가져옵니다. 외래키가 이 셋이 맞는지 한 번 더 확인합니다.
 		const [review] = await context.db
 			.insert(reviews)
-			.values({ ...input, userId: context.userId })
+			.values({
+				visitId: visit.id,
+				userId: context.userId,
+				facilityId: visit.facilityId,
+				rating: input.rating,
+				body: input.body,
+			})
 			.returning({
 				id: reviews.id,
 				facilityId: reviews.facilityId,

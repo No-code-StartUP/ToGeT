@@ -4,7 +4,7 @@
 // 여러 번 돌려도 됩니다. 같은 공간(기관·건물·이름·주소가 같음)은 새 값으로 덮어씁니다.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { sql } from "drizzle-orm";
+import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as XLSX from "xlsx";
@@ -52,6 +52,18 @@ for (let i = 0; i < rows.length; i += 500) {
 		.values(rows.slice(i, i + 500))
 		.onConflictDoUpdate({ target: schema.facilities.id, set });
 }
+// 이번 원본에 있는 시설만 active. 빠진 시설은 지우지 않고(모임·기록이 가리킬 수 있어서)
+// active=false로 두어 추천·검색·지역 고르기에서 뺍니다.
+const ids = rows.map((r) => r.id);
+await db.update(schema.facilities).set({ active: true }).where(inArray(schema.facilities.id, ids));
+await db
+	.update(schema.facilities)
+	.set({ active: false })
+	.where(notInArray(schema.facilities.id, ids));
+const [retired] = await db
+	.select({ inactive: sql<number>`count(*)::int` })
+	.from(schema.facilities)
+	.where(eq(schema.facilities.active, false));
 const [count] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.facilities);
 await client.end();
 
@@ -62,5 +74,6 @@ console.log(
 		`(좌표·이름 없음 ${skipped}행, 중복 ${raws.length - skipped - rows.length}행 제외)`,
 		`목적 미분류 ${uncategorized}곳(검색으로만 찾음)`,
 		`DB 전체 ${count?.n ?? "?"}곳`,
+		`원본에서 빠진 시설 ${retired?.inactive ?? 0}곳은 active=false`,
 	].join(", "),
 );

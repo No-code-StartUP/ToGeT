@@ -30,7 +30,7 @@ export const regionRouter = {
 			context.db
 				.select({ sido: f.sido, sigungu: f.sigungu, facilityCount: count() })
 				.from(f)
-				.where(ne(f.sigungu, ""))
+				.where(and(ne(f.sigungu, ""), eq(f.active, true)))
 				.groupBy(f.sido, f.sigungu)
 				.orderBy(asc(f.sido), asc(f.sigungu)),
 			ambiguousSigungus(context.db),
@@ -45,7 +45,14 @@ export const regionRouter = {
 		context.db
 			.select({ dong: sql<string>`${f.dong}`, facilityCount: count() })
 			.from(f)
-			.where(and(eq(f.sido, input.sido), eq(f.sigungu, input.sigungu), isNotNull(f.dong)))
+			.where(
+				and(
+					eq(f.sido, input.sido),
+					eq(f.sigungu, input.sigungu),
+					isNotNull(f.dong),
+					eq(f.active, true),
+				),
+			)
 			.groupBy(f.dong)
 			.orderBy(asc(f.dong)),
 	),

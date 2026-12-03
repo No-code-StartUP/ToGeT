@@ -50,6 +50,7 @@ export const profileRouter = {
 			.from(f)
 			.where(
 				and(
+					eq(f.active, true),
 					eq(f.sido, input.sido),
 					eq(f.sigungu, input.sigungu),
 					input.dong ? eq(f.dong, input.dong) : undefined,
