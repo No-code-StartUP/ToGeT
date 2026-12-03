@@ -123,4 +123,5 @@ DB는 로컬이 아니라 **Supabase 프로젝트 하나**입니다. `db:migrate
 
 - [`apps/web/ARCHITECTURE.md`](apps/web/ARCHITECTURE.md): Feature-Sliced Design 레이어와 import 규칙
 - [`apps/web/LIBRARIES.md`](apps/web/LIBRARIES.md): 설치된 것과 필요할 때 추가할 것
+- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md): 표와 관계, 계산하는 값, 누가 무엇을 볼 수 있는지
 - [`AI_SKILLS.md`](AI_SKILLS.md): 이 저장소에 연결된 에이전트 스킬
