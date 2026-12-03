@@ -130,7 +130,7 @@ async function nearest(category: PartyCategory, hints: string[] = []) {
 const badminton = await nearest("sports", ["배드민턴"]);
 const futsal = await nearest("sports", ["풋살", "축구"]);
 const studyRoom = await nearest("study", ["도서관", "회의실"]);
-const practice = await nearest("stage", ["연습", "음악"]);
+const practice = await nearest("practice", ["합주", "연습", "음악"]);
 const bookClub = await nearest("study", ["도서관", "동아리"]);
 const tableTennis = await nearest("sports", ["탁구"]);
 
@@ -167,7 +167,7 @@ const partyRows: (typeof schema.parties.$inferInsert)[] = [
 	{
 		id: "seed-jam",
 		title: "주말에 가볍게 합주하실 분!",
-		category: "stage",
+		category: "practice",
 		hostId: host("동네기타"),
 		...practice,
 		description: "아는 곡 몇 개 맞춰보고 가볍게 즐겨요.",

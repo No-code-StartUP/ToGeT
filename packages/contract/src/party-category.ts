@@ -7,12 +7,13 @@ import { z } from "zod";
  * - sports: 구장·코트·체육관
  * - study: 회의실·강의실·세미나실·도서관
  * - gathering: 강당·다목적실·시청각실 (강연, 행사, 동네 소모임)
- * - stage: 음악 연습실·합주실·공연장·소극장
+ * - stage: 공연장·소극장·아트홀 (공연, 발표회)
+ * - practice: 음악 연습실·합주실·녹음실 (밴드 합주, 노래·악기 연습)
  * - craft: 전시실·공예실·쿠킹실·미디어실·체험실
  * - outdoor: 캠핑장·공원·광장
  */
 export const partyCategorySchema = z.enum(
-	["sports", "study", "gathering", "stage", "craft", "outdoor"],
+	["sports", "study", "gathering", "stage", "practice", "craft", "outdoor"],
 	{ message: "무엇을 함께 할지 골라주세요" },
 );
 

@@ -42,7 +42,7 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 받아 `data/public-facilities-<날짜>.xls`로 두고 `bun run db:import-facilities`를
 돌립니다(분기마다 갱신). 같은 공간은 덮어쓰고, 원본에서 빠진 시설은 지우지 않습니다
 (모임이 가리킬 수 있어서). 시설마다 대표 목적 하나(운동/스터디·회의/소모임·행사/
-공연·연습/취미·공방/야외·캠핑, 계약의 `partyCategorySchema`)와 운동이면 종목을
+공연·무대/연습·합주/취미·공방/야외·캠핑, 계약의 `partyCategorySchema`)와 운동이면 종목을
 `facility-rows.ts`가 정합니다. 공간 이름(건물 이름을 뗀 것) → 원본 유형 → 건물 이름
 순서로 낱말을 봅니다. 요금 칸은 `src/facility-format.ts`가 "2시간 10,000원" 같은
 말(`feeText`)로 바꾸고, 홈페이지는 적재할 때 열 수 있는 주소로 정리합니다(대부분 시설별
