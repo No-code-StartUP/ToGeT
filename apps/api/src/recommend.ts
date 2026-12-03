@@ -94,3 +94,60 @@ export function parsePicks(raw: unknown, candidateIds: Set<string>) {
 		.filter((pick) => candidateIds.has(pick.id) && !seen.has(pick.id) && seen.add(pick.id))
 		.slice(0, MAX_PICKS);
 }
+
+/** 제목에서 시설을 찾는 데 쓸모없는 말. */
+const STOPWORDS = new Set([
+	"같이",
+	"함께",
+	"모임",
+	"모집",
+	"구해요",
+	"구합니다",
+	"모여요",
+	"모읍니다",
+	"사람",
+	"이웃",
+	"동네",
+	"우리",
+	"주말",
+	"평일",
+	"오늘",
+	"내일",
+	"이번",
+	"매주",
+	"오전",
+	"오후",
+	"저녁",
+	"아침",
+	"초보",
+	"환영",
+	"누구나",
+	"가볍게",
+	"편하게",
+	"정기",
+	"번개",
+	"해요",
+	"합니다",
+	"가능",
+]);
+/** 낱말 끝의 조사("~에서", "~을")와 흔한 꼬리("~칠", "~하실 분"). */
+const PARTICLE = /(에서|으로|이랑|하고|까지|부터|처럼|랑|로|에|을|를|은|는|이|가|도|의|와|과)$/;
+const VERB_TAIL = /(치실|하실|하는|할|칠|분)$/;
+const MAX_KEYWORDS = 4;
+
+function trimTail(word: string, tail: RegExp) {
+	const trimmed = word.replace(tail, "");
+	return trimmed.length >= 2 ? trimmed : word;
+}
+
+/**
+ * 모임 제목에서 시설 이름·유형과 맞춰 볼 낱말을 뽑습니다. 예: "드럼 합주할 분 구해요" →
+ * ["드럼", "합주"]. 가까운 순서로만 뽑은 후보에 제목과 맞는 시설을 끼워 넣는 데 씁니다.
+ */
+export function titleKeywords(title: string): string[] {
+	const words = title
+		.split(/[^0-9A-Za-z가-힣]+/)
+		.map((w) => trimTail(trimTail(w, PARTICLE), VERB_TAIL))
+		.filter((w) => w.length >= 2 && !STOPWORDS.has(w));
+	return [...new Set(words)].slice(0, MAX_KEYWORDS);
+}
