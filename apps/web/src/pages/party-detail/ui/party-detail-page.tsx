@@ -1,7 +1,7 @@
 import { AppScreen } from "@stackflow/plugin-basic-ui";
 import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { ChatRoomRow, useChatRoomsQuery } from "@/entities/chat";
 import { FacilityInfo } from "@/entities/facility";
@@ -58,7 +58,10 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 };
 
 function PartyBody({ detail }: { detail: PartyDetail }) {
+	const { push } = useFlow();
 	const { party, members, facility, isFull, meetingPoint, meetingPointLocked } = detail;
+	// 단체방은 모임장과 확정된 참여자가 둘 이상일 때부터 엽니다.
+	const inGroup = (detail.myRole === "host" || detail.myRole === "member") && members.length > 1;
 	return (
 		<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
@@ -132,6 +135,21 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 						</li>
 					))}
 				</ul>
+				{inGroup && (
+					<button
+						type="button"
+						onClick={() => push("GroupChatPage", { partyId: party.id })}
+						className="flex items-center gap-3 rounded-2xl bg-card p-4 text-left"
+					>
+						<Users className="size-5 shrink-0 text-brand" strokeWidth={1.8} aria-hidden />
+						<span className="flex-1 text-sm leading-5 font-bold">단체방에서 이야기하기</span>
+						<ChevronRight
+							className="size-[18px] shrink-0 text-muted-foreground"
+							strokeWidth={1.8}
+							aria-hidden
+						/>
+					</button>
+				)}
 			</Section>
 
 			{facility && (

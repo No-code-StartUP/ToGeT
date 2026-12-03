@@ -32,3 +32,31 @@ export function useChatRealtime(roomId: string) {
 		};
 	}, [roomId, queryClient]);
 }
+
+/** 단체방에 새 메시지가 들어오면(RLS로 모임장과 확정된 참여자만 받음) 단체방과 목록을 다시 불러옵니다. */
+export function useGroupRealtime(partyId: string) {
+	const queryClient = useQueryClient();
+	useEffect(() => {
+		const channel = supabase
+			.channel(`group:${partyId}`)
+			.on(
+				"postgres_changes",
+				{
+					event: "INSERT",
+					schema: "public",
+					table: "party_messages",
+					filter: `party_id=eq.${partyId}`,
+				},
+				() => {
+					queryClient.invalidateQueries({
+						queryKey: orpc.chat.group.queryKey({ input: { partyId } }),
+					});
+					queryClient.invalidateQueries({ queryKey: orpc.chat.groups.key() });
+				},
+			)
+			.subscribe();
+		return () => {
+			supabase.removeChannel(channel);
+		};
+	}, [partyId, queryClient]);
+}

@@ -77,6 +77,44 @@ export const chatImageInputSchema = z.object({
 		),
 });
 
+/** 단체방 메시지. 여러 사람이 말하므로 보낸 사람 이름을 함께 줍니다. */
+export const groupMessageSchema = z.object({
+	id: z.string(),
+	sender: z.enum(["me", "partner"]),
+	senderName: z.string(),
+	body: z.string(),
+	sentAt: z.iso.datetime(),
+});
+
+export type GroupMessage = z.infer<typeof groupMessageSchema>;
+
+/** 모임 단체방. 모임장과 확정된 참여자만 들어올 수 있습니다. */
+export const groupRoomSchema = z.object({
+	party: partySchema,
+	/** 만날 곳. 단체방에 들어온 사람은 모두 확정된 사람이라 늘 보여줍니다(없으면 null). */
+	meetingPoint: z.string().nullable(),
+	members: z.array(z.object({ id: z.string(), nickname: z.string(), isHost: z.boolean() })),
+	messages: z.array(groupMessageSchema),
+});
+
+export type GroupRoom = z.infer<typeof groupRoomSchema>;
+
+/** 내 단체방 목록의 한 줄. */
+export const groupRoomSummarySchema = z.object({
+	party: z.object({ id: z.string(), title: z.string(), startsAt: z.iso.datetime() }),
+	memberCount: z.number().int(),
+	lastMessage: z
+		.object({
+			body: z.string(),
+			sentAt: z.iso.datetime(),
+			senderName: z.string(),
+			mine: z.boolean(),
+		})
+		.nullable(),
+});
+
+export type GroupRoomSummary = z.infer<typeof groupRoomSummarySchema>;
+
 const roomNotFound = { NOT_FOUND: { message: "Chat room not found" } };
 
 export const chatContract = {
@@ -115,4 +153,29 @@ export const chatContract = {
 		.errors(roomNotFound)
 		.input(chatImageInputSchema)
 		.output(chatMessageSchema),
+	/** 모임 단체방. 모임장과 확정된 참여자가 아니면 NOT_FOUND. */
+	group: oc
+		.route({
+			method: "GET",
+			path: "/parties/{partyId}/group",
+			summary: "A party's group chat",
+			tags: ["chat"],
+		})
+		.errors(roomNotFound)
+		.input(z.object({ partyId: z.string() }))
+		.output(groupRoomSchema),
+	/** 내가 들어가 있는 단체방(내가 연 모임, 확정된 모임). 끝난 지 7일이 지난 모임은 빠집니다. */
+	groups: oc
+		.route({ method: "GET", path: "/groups", summary: "My group chats", tags: ["chat"] })
+		.output(z.array(groupRoomSummarySchema)),
+	sendGroup: oc
+		.route({
+			method: "POST",
+			path: "/parties/{partyId}/group/messages",
+			summary: "Send a message to a group chat",
+			tags: ["chat"],
+		})
+		.errors(roomNotFound)
+		.input(z.object({ partyId: z.string(), body: chatSendInputSchema.shape.body }))
+		.output(groupMessageSchema),
 };

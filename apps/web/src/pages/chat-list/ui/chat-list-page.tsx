@@ -1,6 +1,6 @@
 import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
-import { ChatRoomRow, useChatRoomsQuery } from "@/entities/chat";
+import { ChatRoomRow, GroupRoomRow, useChatRoomsQuery, useGroupRoomsQuery } from "@/entities/chat";
 import { Skeleton } from "@/shared/ui";
 import { TabLayout } from "@/widgets/tab-layout";
 
@@ -13,6 +13,7 @@ export const ChatListPage: ActivityComponentType<"ChatListPage"> = () => {
 		<TabLayout current="ChatListPage">
 			<div className="-mx-1 flex flex-col gap-5">
 				<h1 className="text-xl leading-[29px] font-bold text-primary">채팅</h1>
+				<GroupRooms />
 				{isPending ? (
 					Array.from({ length: 3 }, (_, i) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
@@ -45,3 +46,29 @@ export const ChatListPage: ActivityComponentType<"ChatListPage"> = () => {
 		</TabLayout>
 	);
 };
+
+/** 내가 들어가 있는 모임 단체방. 없으면 아무것도 보이지 않습니다. */
+function GroupRooms() {
+	const { push } = useFlow();
+	const { data } = useGroupRoomsQuery();
+	if (!data || data.length === 0) return null;
+	return (
+		<section className="flex flex-col gap-2">
+			<h2 className="text-sm leading-5 font-bold text-muted-foreground">모임 단체방</h2>
+			<ul className="flex flex-col gap-2">
+				{data.map((group) => (
+					<li key={group.party.id}>
+						<button
+							type="button"
+							className="w-full text-left transition-transform active:scale-[0.99]"
+							onClick={() => push("GroupChatPage", { partyId: group.party.id })}
+						>
+							<GroupRoomRow group={group} />
+						</button>
+					</li>
+				))}
+			</ul>
+			<h2 className="pt-3 text-sm leading-5 font-bold text-muted-foreground">1:1 대화</h2>
+		</section>
+	);
+}

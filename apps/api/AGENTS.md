@@ -82,6 +82,10 @@ Gemini(`src/ai.ts`, 모델은 그 파일의 `GEMINI_MODEL`)에게 보여주고, 
 `chat-images` 버킷에 `<방 id>/<uuid>.<확장자>`로 올리고, 보여줄 때 하루짜리 서명된 주소를
 만듭니다(`src/storage.ts`, 주입: `AppDeps.storage`, 테스트: `fakeStorage`). 버킷은
 `bun run db:setup-storage`가 만듭니다.
+모임 단체방은 모임마다 하나이고 메시지는 `party_messages`(글만)에 모임 id로 쌓입니다.
+모임장과 확정된 참여자만 `chat.group`/`chat.sendGroup`을 쓸 수 있고(아니면 `NOT_FOUND`),
+`chat.groups`는 두 명 이상이고 끝난 지 7일이 안 된 내 모임을 줍니다(`src/group-chat.ts`).
+실시간 읽기 정책은 migrations 0020의 `is_party_participant`입니다.
 
 **기록과 후기:** 방문 기록(`visits`)은 끝난 모임에서 자동으로 생깁니다. 후기(`reviews`)는
 별점 1~5와 한 줄 글이고 **방문 한 번에 하나**입니다(`visit_id` UNIQUE). 외래키가
