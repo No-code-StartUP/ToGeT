@@ -11,6 +11,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 	fieldInputClass,
+	PhotoThumb,
 	Skeleton,
 } from "@/shared/ui";
 import { facilitySummaryLine } from "../model/facility-line";
@@ -87,11 +88,20 @@ export function FacilitySearchDialog({
 											onPick(facility);
 											setOpen(false);
 										}}
-										className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-2.5 text-left hover:bg-secondary"
+										className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-secondary"
 									>
-										<span className="text-sm leading-5 font-bold">{facility.name}</span>
-										<span className="text-xs leading-[17px] text-muted-foreground">
-											{facilitySummaryLine(facility)}
+										{facility.photoUrl && (
+											<PhotoThumb
+												src={facility.photoUrl}
+												alt={facility.venue}
+												className="size-11"
+											/>
+										)}
+										<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+											<span className="text-sm leading-5 font-bold">{facility.name}</span>
+											<span className="text-xs leading-[17px] text-muted-foreground">
+												{facilitySummaryLine(facility)}
+											</span>
 										</span>
 									</button>
 								</li>

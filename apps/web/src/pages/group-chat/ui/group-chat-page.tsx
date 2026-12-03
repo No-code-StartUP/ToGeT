@@ -9,10 +9,11 @@ import {
 	useGroupRealtime,
 	useGroupRoomQuery,
 } from "@/entities/chat";
+import { useFacilityQuery } from "@/entities/facility";
 import { formatPartyDay } from "@/entities/party";
 import { GroupMessageComposer } from "@/features/chat/send";
 import { dayjs } from "@/shared/lib";
-import { Skeleton } from "@/shared/ui";
+import { PhotoThumb, Skeleton } from "@/shared/ui";
 
 /** 모임 단체방. 모임장과 확정된 참여자만 들어옵니다. */
 export const GroupChatPage: ActivityComponentType<"GroupChatPage"> = ({ params }) => {
@@ -67,6 +68,7 @@ function GroupThread({ room }: { room: GroupRoom }) {
 	}, [count]);
 
 	const { party } = room;
+	const { data: facility } = useFacilityQuery(party.facilityId);
 
 	return (
 		<div className="relative flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6">
@@ -75,7 +77,11 @@ function GroupThread({ room }: { room: GroupRoom }) {
 				onClick={() => push("PartyDetailPage", { partyId: party.id })}
 				className="flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left"
 			>
-				<MapPin className="size-5 shrink-0 text-brand" strokeWidth={1.8} aria-hidden />
+				{facility?.photoUrl ? (
+					<PhotoThumb src={facility.photoUrl} alt={party.place} />
+				) : (
+					<MapPin className="size-5 shrink-0 text-brand" strokeWidth={1.8} aria-hidden />
+				)}
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					<span className="truncate text-[15px] leading-[21px] font-medium">
 						{room.meetingPoint ?? party.place}

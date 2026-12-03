@@ -1,6 +1,6 @@
 import type { Facility } from "@/entities/facility";
 import { cn } from "@/shared/lib";
-import { sparkleIcon } from "@/shared/ui";
+import { PhotoThumb, sparkleIcon } from "@/shared/ui";
 import { facilitySummaryLine } from "../model/facility-line";
 
 type AiPicksProps = {
@@ -34,14 +34,17 @@ export function AiPicks({ picks, selectedId, onPick }: AiPicksProps) {
 								aria-pressed={selected}
 								onClick={() => onPick(facility)}
 								className={cn(
-									"flex w-full flex-col gap-1 rounded-xl border bg-card p-[13px] text-left transition-colors",
+									"flex w-full items-center gap-3 rounded-xl border bg-card p-[13px] text-left transition-colors",
 									selected ? "border-brand" : "border-transparent",
 								)}
 							>
-								<span className="text-sm leading-5 font-bold">{facility.name}</span>
-								<span className="text-[13px] leading-[18px]">{reason}</span>
-								<span className="text-xs leading-[17px] text-muted-foreground">
-									{facilitySummaryLine(facility)}
+								{facility.photoUrl && <PhotoThumb src={facility.photoUrl} alt={facility.venue} />}
+								<span className="flex min-w-0 flex-1 flex-col gap-1">
+									<span className="text-sm leading-5 font-bold">{facility.name}</span>
+									<span className="text-[13px] leading-[18px]">{reason}</span>
+									<span className="text-xs leading-[17px] text-muted-foreground">
+										{facilitySummaryLine(facility)}
+									</span>
 								</span>
 							</button>
 						</li>
