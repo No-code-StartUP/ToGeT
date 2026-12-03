@@ -26,7 +26,8 @@
 		"db:migrate": "bun run --filter @app/api db:migrate",
 		"db:import-facilities": "bun run --filter @app/api db:import-facilities",
 		"db:setup-storage": "bun run --filter @app/api db:setup-storage",
-		"db:seed": "bun run --filter @app/api db:seed"
+		"db:seed": "bun run --filter @app/api db:seed",
+		"db:fetch-photos": "bun run --filter @app/api db:fetch-photos"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.15",

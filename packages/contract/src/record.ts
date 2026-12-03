@@ -7,6 +7,8 @@ export const visitSchema = z.object({
 	id: z.string(),
 	facilityId: z.string(),
 	facilityName: z.string(),
+	/** 시설 건물 사진. 없으면 null. */
+	facilityPhotoUrl: z.string().nullable(),
 	visitedOn: z.iso.date(),
 	/** 누구와 무엇을 했는지. 예: "셔틀러님과 단식" */
 	note: z.string(),

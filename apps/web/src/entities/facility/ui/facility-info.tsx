@@ -1,5 +1,6 @@
 import { ExternalLink, Phone } from "lucide-react";
 import type { ReactNode } from "react";
+import { PhotoThumb } from "@/shared/ui";
 import type { Facility } from "../model/types";
 
 /**
@@ -19,6 +20,22 @@ export function FacilityInfo({ facility }: { facility: Facility }) {
 			className="flex flex-col gap-3 rounded-2xl bg-card p-4"
 			aria-label={`${facility.name} 이용 정보`}
 		>
+			{facility.photoUrl && (
+				<figure className="flex flex-col gap-1">
+					<PhotoThumb
+						src={facility.photoUrl}
+						alt={facility.venue}
+						className="h-40 w-full rounded-xl"
+					/>
+					{facility.photoSource && (
+						<figcaption className="text-[11px] leading-[15px] text-muted-foreground">
+							<a href={facility.photoSource} target="_blank" rel="noopener noreferrer">
+								사진 출처
+							</a>
+						</figcaption>
+					)}
+				</figure>
+			)}
 			<div className="flex flex-col gap-1">
 				<h3 className="text-base leading-[22px] font-bold">{facility.name}</h3>
 				<p className="text-xs leading-[17px] text-muted-foreground">

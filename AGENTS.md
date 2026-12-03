@@ -59,6 +59,7 @@ bun run db:migrate   # Supabase에 마이그레이션 적용
 bun run db:setup-storage      # 채팅 사진용 비공개 Storage 버킷 만들기
 bun run db:import-facilities  # 공공시설 엑셀(apps/api/data)을 Supabase에 적재
 bun run db:seed      # Supabase에 데모 사용자·데이터 (재)삽입 (시설 적재 후)
+bun run db:fetch-photos       # 데모용 건물 사진(카카오 이미지 검색 썸네일)을 사진 없는 건물에 붙이기
 bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-case | group/name>
 ```
 
@@ -66,7 +67,7 @@ bun run new:slice -- --layer=<entities|features|widgets|pages> --name=<kebab-cas
 
 - `apps/api/.dev.vars`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`(트랜잭션
   풀러 6543), `DIRECT_DATABASE_URL`(세션 풀러 5432, 마이그레이션·시드용),
-  `GEMINI_API_KEY`, `DEMO_PASSWORD`(시드의 데모 계정 비밀번호, 시드만 읽음). API가 읽는 이름은 `apps/api/src/env.ts`의 스키마에 있으니, 더하면
+  `GEMINI_API_KEY`, `DEMO_PASSWORD`(시드의 데모 계정 비밀번호, 시드만 읽음), `KAKAO_REST_KEY`(`db:fetch-photos`만 읽음). API가 읽는 이름은 `apps/api/src/env.ts`의 스키마에 있으니, 더하면
   거기도 고치세요.
 - `apps/web/.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
   브라우저에 노출되므로 publishable 키만 둡니다.

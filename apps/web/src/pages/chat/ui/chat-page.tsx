@@ -18,6 +18,7 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
+	PhotoThumb,
 	Skeleton,
 } from "@/shared/ui";
 
@@ -86,11 +87,12 @@ function ChatThread({ room }: { room: ChatRoom }) {
 	}, [count]);
 
 	const { party } = room;
+	const { data: facility } = useFacilityQuery(party.facilityId);
 
 	return (
 		<div className="relative flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6">
 			<PlaceDialog facilityId={party.facilityId}>
-				<div className="size-[52px] shrink-0 rounded-xl bg-muted" aria-hidden />
+				<PhotoThumb src={facility?.photoUrl} alt={party.place} />
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 					<span className="truncate text-[15px] leading-[21px] font-medium">{party.place}</span>
 					<span className="truncate text-xs leading-[17px] text-muted-foreground">
