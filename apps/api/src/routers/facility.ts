@@ -1,11 +1,11 @@
 import { type PartyCategory, type Sport, sportFromText } from "@app/contract";
-import { and, asc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, ilike, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { AiUnavailableError } from "../ai";
 import { type Db, schema } from "../db";
 import { describeFee } from "../facility-format";
 import { describeAccess, describeArea, distanceMetersSql, type Point } from "../geo";
 import { authed } from "../orpc";
-import { buildPrompt, parsePicks, picksResponseSchema } from "../recommend";
+import { buildPrompt, parsePicks, picksResponseSchema, titleKeywords } from "../recommend";
 import { myPlace } from "./profile";
 
 const { facilities: f, reviews } = schema;
@@ -23,8 +23,11 @@ function tooBigLast(groupSize: number | undefined) {
 	return [sql`case when ${f.capacity} > ${limit} then 1 else 0 end`];
 }
 
-/** AI에게 보여 줄 가까운 후보 수. */
+/** AI에게 보여 줄 후보 수. */
 const CANDIDATES = 12;
+/** 그중 제목 낱말과 이름·유형이 맞는 시설에 먼저 내주는 자리(가까운 20km 안). */
+const KEYWORD_CANDIDATES = 6;
+const KEYWORD_RADIUS_METERS = 20_000;
 
 const CATEGORY_LABELS: Record<PartyCategory, string> = {
 	sports: "운동",
@@ -128,6 +131,52 @@ export async function findFacility(db: Db, userId: string, id: string) {
 	return row ? toFacility(row) : null;
 }
 
+/**
+ * AI에게 보여 줄 후보. 제목 낱말("드럼", "합주")이 이름·유형에 들어간 가까운 시설을 먼저 넣고,
+ * 남은 자리를 가까운 순서로 채웁니다. 가까운 12곳 밖에 있는 딱 맞는 곳도 AI가 볼 수 있게.
+ */
+async function recommendCandidates(
+	db: Db,
+	place: Point,
+	fits: SQL | undefined,
+	input: { title: string; capacity?: number },
+) {
+	const keywords = titleKeywords(input.title);
+	const byKeyword = async () => {
+		if (keywords.length === 0) return [];
+		const { query, distanceMeters } = selectFacilities(db, place);
+		return query
+			.where(
+				and(
+					fits,
+					lte(distanceMeters, KEYWORD_RADIUS_METERS),
+					or(
+						...keywords.flatMap((k) => [
+							ilike(f.name, `%${k}%`),
+							ilike(f.venue, `%${k}%`),
+							ilike(f.type, `%${k}%`),
+						]),
+					),
+				),
+			)
+			.orderBy(...tooBigLast(input.capacity), asc(distanceMeters))
+			.limit(KEYWORD_CANDIDATES);
+	};
+	const nearest = () => {
+		const { query, distanceMeters } = selectFacilities(db, place);
+		return query
+			.where(fits)
+			.orderBy(...tooBigLast(input.capacity), asc(distanceMeters))
+			.limit(CANDIDATES);
+	};
+	const [matched, near] = await Promise.all([byKeyword(), nearest()]);
+	const seen = new Set<string>();
+	return [...matched, ...near]
+		.filter((row) => !seen.has(row.id) && seen.add(row.id))
+		.slice(0, CANDIDATES)
+		.map(toFacility);
+}
+
 export const facilityRouter = {
 	list: authed.facility.list.handler(async ({ context, input }) => {
 		const place = await myPlace(context.db, context.userId);
@@ -167,26 +216,19 @@ export const facilityRouter = {
 
 	recommend: authed.facility.recommend.handler(async ({ context, input, errors }) => {
 		const place = await myPlace(context.db, context.userId);
-		const { query, distanceMeters } = selectFacilities(context.db, place);
 		// 종목을 안 골랐으면 글("탁구 칠 분…")에서 짐작해, 다른 종목 시설이 후보에 끼지 않게 합니다.
 		const sport =
 			input.sport ??
 			(input.category === "sports"
 				? (sportFromText(`${input.title} ${input.description}`) ?? undefined)
 				: undefined);
-		const candidates = (
-			await query
-				.where(
-					and(
-						eq(f.active, true),
-						eq(f.category, input.category),
-						sport ? eq(f.sport, sport) : undefined,
-						input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,
-					),
-				)
-				.orderBy(...tooBigLast(input.capacity), asc(distanceMeters))
-				.limit(CANDIDATES)
-		).map(toFacility);
+		const fits = and(
+			eq(f.active, true),
+			eq(f.category, input.category),
+			sport ? eq(f.sport, sport) : undefined,
+			input.capacity ? or(isNull(f.capacity), gte(f.capacity, input.capacity)) : undefined,
+		);
+		const candidates = await recommendCandidates(context.db, place, fits, input);
 		if (candidates.length === 0) return [];
 
 		const prompt = buildPrompt(

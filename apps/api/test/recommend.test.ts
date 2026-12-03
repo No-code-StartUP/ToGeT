@@ -1,6 +1,7 @@
 import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AiUnavailableError } from "../src/ai";
+import { titleKeywords } from "../src/recommend";
 import { clientAs, createUser, fakeAi } from "./client";
 import { insertFacility } from "./fixtures";
 
@@ -104,5 +105,34 @@ describe("facility.recommend (AI)", () => {
 		const picks = await clientAs(meId).facility.recommend({ ...input, category: "outdoor" });
 		expect(picks).toEqual([]);
 		expect(fakeAi.prompts).toHaveLength(0);
+	});
+
+	it("lets a facility matching the title in even when it is not among the nearest", async () => {
+		const practice = { category: "practice" as const, sport: null };
+		for (let i = 0; i < 12; i++) {
+			await insertFacility(`hall-${i}`, { ...practice, lat: 37.6304 + i * 0.0005 });
+		}
+		// 7km쯤 떨어진 드럼 연습실(가까운 12곳 밖)과 20km 넘게 떨어진 곳.
+		await insertFacility("drum", { ...practice, name: "드럼 연습실", lat: 37.695 });
+		await insertFacility("drum-far", { ...practice, name: "드럼 연습실", lat: 37.85 });
+
+		await clientAs(meId).facility.recommend({
+			category: "practice",
+			title: "드럼 합주할 분 구해요",
+			description: "",
+			capacity: 3,
+		});
+		const prompt = fakeAi.prompts[0] ?? "";
+		expect(prompt).toMatch(/id=drum(?!-)/);
+		expect(prompt).not.toContain("id=drum-far");
+		expect(prompt.match(/id=/g)).toHaveLength(12);
+	});
+});
+
+describe("titleKeywords", () => {
+	it("keeps the words that can name a place", () => {
+		expect(titleKeywords("드럼 합주할 분 구해요")).toEqual(["드럼", "합주"]);
+		expect(titleKeywords("주말에 탁구칠 사람!")).toEqual(["탁구"]);
+		expect(titleKeywords("같이 해요")).toEqual([]);
 	});
 });
