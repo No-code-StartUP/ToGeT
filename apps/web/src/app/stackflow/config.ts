@@ -33,6 +33,6 @@ export const config = defineConfig({
 		{ name: "ChatListPage", route: "/chats" },
 		{ name: "ChatPage", route: "/chats/:roomId" },
 	],
-	initialActivity: () => "HomePage",
+	// 첫 화면은 historySyncPlugin이 URL로 정합니다(맞는 URL이 없으면 stack.tsx의 fallbackActivity).
 	transitionDuration: 350,
 });
