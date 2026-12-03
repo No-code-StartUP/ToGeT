@@ -149,7 +149,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 			onSubmit={handleSubmit((input) => mutate(input))}
 			className="flex h-full flex-col"
 		>
-			<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+			<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 				{header}
 
 				<Field label="제목" htmlFor={`${ids}-title`} error={errors.title?.message}>

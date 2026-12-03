@@ -88,7 +88,7 @@ function ChatThread({ room }: { room: ChatRoom }) {
 	const { party } = room;
 
 	return (
-		<div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6">
+		<div className="relative flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-6">
 			<PlaceDialog facilityId={party.facilityId}>
 				<div className="size-[52px] shrink-0 rounded-xl bg-muted" aria-hidden />
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">

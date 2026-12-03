@@ -41,7 +41,7 @@ export function PostWriteForm({ header, onWritten }: PostWriteFormProps) {
 			onSubmit={handleSubmit((input) => mutate(input))}
 			className="flex h-full flex-col"
 		>
-			<div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+			<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
 				{header}
 				<Field label="어떤 이야기인가요?" error={errors.category?.message}>
 					<Controller
