@@ -16,18 +16,17 @@ export function CapacityStepper({ id, value, min, max, invalid, onChange }: Capa
 		"flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary transition-colors active:bg-muted disabled:opacity-35";
 
 	return (
-		<fieldset
+		// fieldset은 안쪽 상자가 높이를 채우지 않아 세로 가운데 정렬이 깨져서 div를 씁니다.
+		<div
 			id={id}
-			aria-label="모집 인원"
-			aria-invalid={invalid}
 			className={cn(
-				"flex h-12 w-full min-w-0 items-center justify-between rounded-[10px] border border-border bg-card px-2",
+				"flex h-12 w-full items-center justify-between rounded-[10px] border border-border bg-card px-2",
 				invalid && "border-destructive",
 			)}
 		>
 			<button
 				type="button"
-				aria-label="인원 줄이기"
+				aria-label="모집 인원 줄이기"
 				disabled={value <= min}
 				onClick={() => onChange(Math.max(min, value - 1))}
 				className={buttonClass}
@@ -39,13 +38,13 @@ export function CapacityStepper({ id, value, min, max, invalid, onChange }: Capa
 			</output>
 			<button
 				type="button"
-				aria-label="인원 늘리기"
+				aria-label="모집 인원 늘리기"
 				disabled={value >= max}
 				onClick={() => onChange(Math.min(max, value + 1))}
 				className={buttonClass}
 			>
 				<Plus className="size-4" strokeWidth={2} aria-hidden />
 			</button>
-		</fieldset>
+		</div>
 	);
 }
