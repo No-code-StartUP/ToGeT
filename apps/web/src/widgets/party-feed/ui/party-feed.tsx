@@ -21,7 +21,7 @@ export function PartyFeed() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<fieldset className="flex gap-2 overflow-x-auto" aria-label="목적별 모임">
+			<fieldset className="flex min-w-0 gap-2 overflow-x-auto" aria-label="목적별 모임">
 				<Chip selected={!category} onClick={() => setCategory(undefined)}>
 					전체
 				</Chip>

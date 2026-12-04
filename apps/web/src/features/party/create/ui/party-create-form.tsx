@@ -193,7 +193,7 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 				</Field>
 
 				{category === "sports" && (
-					<fieldset className="-mt-2 flex gap-2 overflow-x-auto" aria-label="운동 종목">
+					<fieldset className="-mt-2 flex min-w-0 gap-2 overflow-x-auto" aria-label="운동 종목">
 						<Chip
 							selected={!sport}
 							onClick={() => {
