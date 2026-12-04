@@ -33,7 +33,7 @@ export function ScheduleField({ id, startsAt, endsAt, invalid, onChange }: Sched
 			<DialogTrigger
 				id={id}
 				aria-invalid={invalid}
-				className="h-12 w-full rounded-[10px] border border-border bg-card px-[13px] text-left text-sm leading-5 aria-invalid:border-destructive"
+				className="h-12 w-full truncate rounded-[10px] border border-border bg-card px-[13px] text-left text-sm leading-5 whitespace-nowrap aria-invalid:border-destructive"
 			>
 				{formatScheduleRange(startsAt, endsAt)}
 			</DialogTrigger>

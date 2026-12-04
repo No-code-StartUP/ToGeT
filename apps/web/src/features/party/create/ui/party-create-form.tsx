@@ -32,6 +32,7 @@ import {
 import { defaultSchedule } from "../model/schedule";
 import { useCreateParty } from "../model/use-create-party";
 import { AiPicks } from "./ai-picks";
+import { CapacityStepper } from "./capacity-stepper";
 import { FacilitySearchDialog } from "./facility-search-dialog";
 import { ScheduleField } from "./schedule-field";
 import { TagField } from "./tag-field";
@@ -316,21 +317,22 @@ export function PartyCreateForm({ header, placeChanger, onCreated }: PartyCreate
 						label="모집 인원"
 						htmlFor={`${ids}-capacity`}
 						error={errors.capacity?.message}
-						className="min-w-0 flex-1"
+						className="w-[132px] shrink-0"
 					>
-						<div className={cn(fieldInputClass, "flex h-12 items-center border border-border")}>
-							<input
-								id={`${ids}-capacity`}
-								type="number"
-								inputMode="numeric"
-								min={2}
-								max={20}
-								aria-invalid={!!errors.capacity}
-								className="min-w-[1ch] bg-transparent outline-none [field-sizing:content] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-								{...register("capacity", { valueAsNumber: true })}
-							/>
-							<span>명</span>
-						</div>
+						<Controller
+							control={control}
+							name="capacity"
+							render={({ field }) => (
+								<CapacityStepper
+									id={`${ids}-capacity`}
+									value={field.value}
+									min={2}
+									max={20}
+									invalid={!!errors.capacity}
+									onChange={field.onChange}
+								/>
+							)}
+						/>
 					</Field>
 				</div>
 
