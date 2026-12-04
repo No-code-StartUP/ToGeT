@@ -42,7 +42,7 @@ export function PostFeed({ onOpen }: { onOpen: (postId: string) => void }) {
 				/>
 			</label>
 
-			<fieldset className="flex gap-[7px] overflow-x-auto" aria-label="게시판 분류">
+			<fieldset className="flex min-w-0 gap-[7px] overflow-x-auto" aria-label="게시판 분류">
 				<Chip selected={!category} onClick={() => setCategory(undefined)}>
 					전체
 				</Chip>
