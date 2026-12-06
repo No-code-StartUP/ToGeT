@@ -32,8 +32,9 @@ beforeAll(async () => {
 		title: "모임",
 		category: "sports" as const,
 		place: "장소",
-		startsAt: "2026-12-01T04:00:00.000Z",
-		endsAt: "2026-12-01T06:00:00.000Z",
+		// 홈 목록은 끝나지 않은 모임만 보여줘서 늘 앞으로 잡습니다.
+		startsAt: new Date(Date.now() + 48 * 3600_000).toISOString(),
+		endsAt: new Date(Date.now() + 50 * 3600_000).toISOString(),
 		capacity: 4,
 	};
 	await db.insert(schema.parties).values([
@@ -57,6 +58,14 @@ describe("region API", () => {
 	it("lists neighborhoods of a district", async () => {
 		const dongs = await clientAs(meId).region.dongs({ sido: "서울특별시", sigungu: "중구" });
 		expect(dongs).toEqual([{ dong: "명동", facilityCount: 1 }]);
+	});
+
+	it("finds neighborhoods by name across districts", async () => {
+		const found = await clientAs(meId).region.searchDongs({ query: "남포" });
+		expect(found).toEqual([
+			{ sido: "부산광역시", sigungu: "중구", label: "부산 중구", dong: "남포동", facilityCount: 1 },
+		]);
+		expect(await clientAs(meId).region.searchDongs({ query: "없는동" })).toEqual([]);
 	});
 });
 

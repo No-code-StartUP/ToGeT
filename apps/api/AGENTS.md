@@ -25,7 +25,7 @@ src/routers/<ns>.ts  계약 네임스페이스당 파일 하나
 src/db/schema.ts     Drizzle 테이블(Postgres), DB의 단일 출처
 migrations/          생성된 SQL (drizzle-kit) + 직접 쓴 SQL(가입 트리거)
 scripts/seed.ts      Supabase에 데모 사용자·데이터 (재)삽입 (실제 시설 기준)
-scripts/import-facilities.ts  공공시설 엑셀 → facilities 적재
+scripts/import-facilities.ts  공공시설 Open API(또는 엑셀) → facilities 적재
 scripts/lib/facility-rows.ts  원본 행 정리·목적 분류(순수 함수, 테스트 있음)
 data/                공공데이터 원본 엑셀 (data.go.kr 15013117)
 src/attendance.ts    출석(노쇼 확정 규칙)과 공개 기록(출석, 시설 수, 받은 칭찬)
@@ -40,9 +40,11 @@ test/<ns>.test.ts    Node에서 메모리 Postgres(PGlite)로 도는 Vitest
 RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 테이블을 직접 읽을
 수 없습니다. 데이터는 항상 이 API를 거칩니다.
 
-**공공시설:** data.go.kr의 "전국공공시설개방정보표준데이터"(15013117)를 엑셀로
-받아 `data/public-facilities-<날짜>.xls`로 두고 `bun run db:import-facilities`를
-돌립니다(분기마다 갱신). 같은 공간은 덮어쓰고, 원본에서 빠진 시설은 지우지 않습니다
+**공공시설:** data.go.kr의 "전국공공시설개방정보표준데이터"(15013117)를
+`bun run db:import-facilities`가 Open API(`scripts/lib/facility-api.ts`, 인증키 `DATA_GO_KR_KEY`)로
+1,000건씩 받아 적재합니다. API의 영문 칸 이름을 엑셀 칸 이름으로 바꿔 같은 정리 함수를 씁니다.
+키가 없거나 엑셀 경로를 주면 `data/public-facilities-<날짜>.xls`를 씁니다. 동은 지번 주소에서,
+없으면 도로명 주소의 읍·면이나 끝의 참고 항목("(매탄동)")에서 뽑습니다. 같은 공간은 덮어쓰고, 원본에서 빠진 시설은 지우지 않습니다
 (모임이 가리킬 수 있어서). 시설마다 대표 목적 하나(운동/스터디·회의/소모임·행사/
 공연·무대/연습·합주/취미·공방/야외·캠핑, 계약의 `partyCategorySchema`)와 운동이면 종목을
 `facility-rows.ts`가 정합니다. 공간 이름(건물 이름을 뗀 것) → 원본 유형 → 건물 이름
@@ -52,8 +54,10 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 안 나오고 검색으로만 찾습니다. 규칙을 바꾸면 `db:import-facilities`를 다시 돌립니다. 가까운 순서는 사용자의
 내 장소(`profiles.place_*`, 기본값 행신동)에서 하버사인 직선거리로 SQL에서 정렬합니다.
 내 장소는 `profile.updatePlace`로 시설 데이터의 시·군·구(·동)를 고르면 그 지역 시설들의
-평균 위치로 바뀝니다(`region` 라우터가 고를 수 있는 지역 목록을 줌). 홈 모임 목록은 내
-장소에서 20km 안의 시설에서 열리는 모임만 보여줍니다.
+평균 위치로 바뀝니다(`region` 라우터가 고를 수 있는 지역 목록과, "영통"처럼 동 이름으로 찾은 동네(`searchDongs`)를 줌). 홈 모임 목록은 내
+장소에서 20km 안의 시설에서 열리는, 아직 끝나지 않은 모임만 보여줍니다.
+시설 검색(`facility.list`의 `query`)은 글자뿐 아니라 `@app/contract`의 `sportFromText`·`categoryFromText`로
+알아본 종목·목적("합주" → 연습·합주)의 시설도 찾고, 웹은 먼저 `radiusKm: 20`으로 찾은 뒤 "더 넓게 찾기"로 전국을 봅니다.
 
 **AI 추천:** `facility.recommend`가 목적·종목·인원에 맞는 후보 12곳을 뽑아
 (종목을 안 골랐으면 모임 글에서 계약의 `sportFromText`로 짐작해 그 종목만. 제목 낱말이

@@ -78,6 +78,7 @@ export const ChatPage: ActivityComponentType<"ChatPage"> = ({ params }) => {
 };
 
 function ChatThread({ room }: { room: ChatRoom }) {
+	const { push } = useFlow();
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const count = room.messages.length;
 
@@ -131,7 +132,10 @@ function ChatThread({ room }: { room: ChatRoom }) {
 				})}
 			</ol>
 
-			<JoinRequestCard room={room} />
+			<JoinRequestCard
+				room={room}
+				onGroupChat={() => push("GroupChatPage", { partyId: party.id })}
+			/>
 			<div ref={bottomRef} />
 		</div>
 	);

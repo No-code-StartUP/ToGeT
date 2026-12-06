@@ -91,9 +91,15 @@ describe("sorting lists", () => {
 		const me = clientAs(meId).party;
 		const ids = async (sort?: "latest" | "nearby" | "soonest") =>
 			(await me.list(sort ? { sort } : {})).map((p) => p.id);
-		expect(await ids()).toEqual(["soon", "next-week", "tomorrow", "past"]);
-		expect(await ids("nearby")).toEqual(["past", "next-week", "tomorrow", "soon"]);
-		expect(await ids("soonest")).toEqual(["soon", "tomorrow", "next-week", "past"]);
+		// 끝난 모임("past")은 목록에 나오지 않습니다.
+		expect(await ids()).toEqual(["soon", "next-week", "tomorrow"]);
+		expect(await ids("nearby")).toEqual(["next-week", "tomorrow", "soon"]);
+		expect(await ids("soonest")).toEqual(["soon", "tomorrow", "next-week"]);
+
+		// 카드에 보여줄 거리: 시설이 있으면 "도보 N분"/"N.Nkm", 없으면 null.
+		const list = await me.list({ sort: "soonest" });
+		expect(list[0]?.access).toBeNull();
+		expect(list[1]?.access).toMatch(/^(도보 \d+분|\d+\.\dkm)$/);
 	});
 
 	it("sorts posts by newest, likes or comments", async () => {

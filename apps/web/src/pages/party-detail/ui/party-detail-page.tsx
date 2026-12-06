@@ -6,15 +6,19 @@ import type { ReactNode } from "react";
 import { ChatRoomRow, useChatRoomsQuery } from "@/entities/chat";
 import { FacilityInfo } from "@/entities/facility";
 import {
+	formatPartyDay,
 	formatPartySchedule,
 	type PartyDetail,
 	partyCategoryLabels,
+	partyStatus,
+	partyStatusLabels,
 	usePartyQuery,
 } from "@/entities/party";
 import { attendanceCount } from "@/entities/record";
 import { useOpenChat } from "@/features/chat/open";
 import { PartyMembershipBar } from "@/features/party/join";
-import { Badge, Skeleton } from "@/shared/ui";
+import { PartyPhotoButton } from "@/features/party/photo";
+import { Badge, PhotoThumb, Skeleton } from "@/shared/ui";
 
 export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ params }) => {
 	const { pop, push } = useFlow();
@@ -59,7 +63,7 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 
 function PartyBody({ detail }: { detail: PartyDetail }) {
 	const { push } = useFlow();
-	const { party, members, facility, isFull, meetingPoint, meetingPointLocked } = detail;
+	const { party, members, facility, meetingPoint, meetingPointLocked } = detail;
 	// 단체방은 모임장과 확정된 참여자가 둘 이상일 때부터 엽니다.
 	const inGroup = (detail.myRole === "host" || detail.myRole === "member") && members.length > 1;
 	return (
@@ -67,13 +71,16 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
 				<div className="flex items-center justify-between gap-2 text-[11px] leading-[15px]">
 					<span className="font-bold text-foreground/70">
-						{isFull ? "모집 마감" : "모집 중"} · {party.memberCount}/{party.capacity}명
+						{partyStatusLabels[partyStatus(party)]} · {party.memberCount}/{party.capacity}명
 					</span>
 					<span className="text-muted-foreground">{partyCategoryLabels[party.category]}</span>
 				</div>
 				<h2 className="text-xl leading-[29px] font-bold [overflow-wrap:anywhere]">{party.title}</h2>
 				<p className="text-[13px] leading-[18px] text-muted-foreground">
 					{formatPartySchedule(party)} · {party.place}
+					{facility && (
+						<span className="font-medium text-foreground/70"> · 내 장소에서 {facility.access}</span>
+					)}
 				</p>
 				{party.description && (
 					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
@@ -105,7 +112,10 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 								: "rounded-2xl bg-card p-4 text-sm leading-5 text-muted-foreground"
 						}
 					>
-						{meetingPoint ?? "참여가 확정되면 보여요"}
+						{meetingPoint ??
+							(facility
+								? `${facility.venue} 안에서 만나요 (내 장소에서 ${facility.access}). 정확한 위치는 참여가 확정되면 보여요.`
+								: "참여가 확정되면 보여요")}
 					</p>
 				</Section>
 			)}
@@ -152,12 +162,100 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 				)}
 			</Section>
 
+			{(detail.photos.length > 0 || detail.canAddPhoto) && (
+				<Section title="인증샷">
+					<ul className="grid grid-cols-3 gap-2">
+						{detail.photos.map((photo, i) => (
+							<li key={photo.id}>
+								<a href={photo.url} target="_blank" rel="noreferrer">
+									<PhotoThumb
+										src={photo.url}
+										alt={`${party.title} 인증샷 ${i + 1}`}
+										className="aspect-square size-full rounded-xl"
+									/>
+								</a>
+							</li>
+						))}
+						{detail.canAddPhoto && (
+							<li>
+								<PartyPhotoButton partyId={party.id} />
+							</li>
+						)}
+					</ul>
+				</Section>
+			)}
+
+			<HostHistory history={detail.hostHistory} hostName={party.hostName} />
+
 			{facility && (
 				<Section title="모임 장소">
 					<FacilityInfo facility={facility} />
 				</Section>
 			)}
 		</div>
+	);
+}
+
+/** 모임장이 전에 연 모임. 처음 여는 모임장이면 그렇다고 알려줍니다. */
+function HostHistory({
+	history,
+	hostName,
+}: {
+	history: PartyDetail["hostHistory"];
+	hostName: string;
+}) {
+	const { push } = useFlow();
+	if (history.count === 0) {
+		return (
+			<Section title="모임장의 지난 모임">
+				<p className="rounded-2xl bg-card p-4 text-sm leading-5 text-muted-foreground">
+					{hostName} 님이 처음 여는 모임이에요.
+				</p>
+			</Section>
+		);
+	}
+	return (
+		<Section title={`모임장이 연 지난 모임 ${history.count}회`}>
+			<ul className="flex flex-col rounded-2xl bg-card px-4 py-1">
+				{history.recent.map((past) => (
+					<li key={past.id} className="border-b border-border last:border-b-0">
+						<button
+							type="button"
+							onClick={() => push("PartyDetailPage", { partyId: past.id })}
+							className="flex w-full items-center gap-3 py-3 text-left"
+						>
+							{past.photoUrl ? (
+								<span className="relative shrink-0">
+									<PhotoThumb
+										src={past.photoUrl}
+										alt={`${past.title} 인증샷`}
+										className="size-11"
+									/>
+									<span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-primary px-1 text-[10px] leading-[14px] font-bold whitespace-nowrap text-primary-foreground">
+										{past.round}회차
+									</span>
+								</span>
+							) : (
+								<span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs leading-[17px] font-bold">
+									{past.round}회차
+								</span>
+							)}
+							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span className="truncate text-sm leading-5 font-medium">{past.title}</span>
+								<span className="truncate text-xs leading-[17px] text-muted-foreground">
+									{formatPartyDay(past.startsAt)} · {past.memberCount}명 함께 · {past.place}
+								</span>
+							</span>
+							<ChevronRight
+								className="size-4 shrink-0 text-muted-foreground"
+								strokeWidth={1.8}
+								aria-hidden
+							/>
+						</button>
+					</li>
+				))}
+			</ul>
+		</Section>
 	);
 }
 

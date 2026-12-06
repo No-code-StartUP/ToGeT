@@ -31,6 +31,10 @@ export function CommentComposer({ postId }: { postId: string }) {
 				value={body}
 				maxLength={500}
 				onChange={(e) => setBody(e.target.value)}
+				onKeyDown={(e) => {
+					// 한글을 조합하는 중에 Enter를 누르면 마지막 글자가 빠진 채 보내지지 않게 막습니다.
+					if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault();
+				}}
 				className="h-12 min-w-0 flex-1 rounded-xl bg-background px-3.5 text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
 			/>
 			<button

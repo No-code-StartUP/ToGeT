@@ -19,6 +19,9 @@ export const dongSchema = z.object({
 	facilityCount: z.number().int(),
 });
 
+/** 동 이름으로 찾은 동네. 어느 시·군·구의 동인지 함께 줍니다. */
+export const dongMatchSchema = sigunguSchema.extend({ dong: z.string() });
+
 export const regionContract = {
 	sigungus: oc
 		.route({ method: "GET", path: "/regions", summary: "Cities and districts", tags: ["regions"] })
@@ -32,6 +35,16 @@ export const regionContract = {
 		})
 		.input(z.object({ sido: z.string(), sigungu: z.string() }))
 		.output(z.array(dongSchema)),
+	/** 동 이름에 이 글자가 들어간 동네(예: "영통" → 수원시 영통구 영통동). 시설이 많은 순으로 20곳. */
+	searchDongs: oc
+		.route({
+			method: "GET",
+			path: "/regions/dongs/search",
+			summary: "Neighborhoods by name",
+			tags: ["regions"],
+		})
+		.input(z.object({ query: z.string().trim().min(1).max(20) }))
+		.output(z.array(dongMatchSchema)),
 };
 
 /** 내 장소 바꾸기. 동을 안 고르면 시·군·구 전체가 기준입니다. */

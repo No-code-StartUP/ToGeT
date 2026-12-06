@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { facilitySchema } from "./facility";
 import { attendanceSchema } from "./feedback";
+import { imageFileSchema } from "./image";
 import { partyCategorySchema } from "./party-category";
 
 export {
@@ -45,6 +46,14 @@ export const partySchema = z.object({
 
 export type Party = z.infer<typeof partySchema>;
 
+/** 홈 목록의 모임 하나. 내 장소에서 모임 시설까지의 거리를 함께 줍니다. */
+export const partyListItemSchema = partySchema.extend({
+	/** "도보 6분" 또는 "3.2km". 시설이 없는 모임은 null. */
+	access: z.string().nullable(),
+});
+
+export type PartyListItem = z.infer<typeof partyListItemSchema>;
+
 /** 모임 글 등록 입력. 웹 폼도 이 스키마로 검증합니다. */
 export const partyCreateInputSchema = partySchema
 	.pick({
@@ -76,6 +85,18 @@ export const partyCreateInputSchema = partySchema
 
 export type PartyCreateInput = z.infer<typeof partyCreateInputSchema>;
 
+/** 기록 탭의 "내 모임" 하나. host: 내가 연 모임, member: 참여 확정, pending: 확정을 기다리는 중. */
+export const myPartySchema = partySchema.extend({
+	myRole: z.enum(["host", "member", "pending"]),
+});
+export type MyParty = z.infer<typeof myPartySchema>;
+
+/** 모임 인증샷. `url`은 하루 동안 열리는 서명된 주소입니다. */
+export const partyPhotoSchema = z.object({ id: z.string(), url: z.string() });
+
+/** 한 모임에 올릴 수 있는 인증샷 수. */
+export const MAX_PARTY_PHOTOS = 10;
+
 /** 모임 상세: 참여자, 장소(공공시설) 정보, 나와의 관계. */
 export const partyDetailSchema = z.object({
 	party: partySchema,
@@ -99,6 +120,29 @@ export const partyDetailSchema = z.object({
 	meetingPoint: z.string().nullable(),
 	/** 만날 곳이 정해져 있지만 아직 볼 수 없으면 true. */
 	meetingPointLocked: z.boolean(),
+	/**
+	 * 이 모임장이 전에 연, 이미 끝난 모임. `count`는 전체 횟수, `recent`는 최근 것부터 5개이고
+	 * `round`는 그 모임이 몇 번째(1부터)였는지입니다.
+	 */
+	hostHistory: z.object({
+		count: z.number().int().min(0),
+		recent: z.array(
+			z.object({
+				id: z.string(),
+				round: z.number().int().min(1),
+				title: z.string(),
+				place: z.string(),
+				startsAt: z.iso.datetime(),
+				memberCount: z.number().int(),
+				/** 그 모임의 첫 인증샷. 없으면 null. */
+				photoUrl: z.string().nullable(),
+			}),
+		),
+	}),
+	/** 이 모임의 인증샷(올린 순서). */
+	photos: z.array(partyPhotoSchema),
+	/** 지금 내가 인증샷을 올릴 수 있는지: 모임이 시작했고, 모임장이거나 확정된 참여자이고, 자리가 남음. */
+	canAddPhoto: z.boolean(),
 });
 
 export type PartyDetail = z.infer<typeof partyDetailSchema>;
@@ -130,7 +174,14 @@ export const partyContract = {
 				sort: partySortSchema.default("latest"),
 			}),
 		)
-		.output(z.array(partySchema)),
+		.output(z.array(partyListItemSchema)),
+	/**
+	 * 내가 열었거나 참여·신청한 모임. 아직 끝나지 않은 모임을 다가오는 순서로 먼저 주고,
+	 * 끝난 모임은 최근 것부터 10개까지 뒤에 붙입니다.
+	 */
+	mine: oc
+		.route({ method: "GET", path: "/me/parties", summary: "My parties", tags: ["parties"] })
+		.output(z.array(myPartySchema)),
 	create: oc
 		.route({ method: "POST", path: "/parties", summary: "Create a party", tags: ["parties"] })
 		.errors({ NOT_FOUND: { message: "Facility not found" } })
@@ -181,6 +232,24 @@ export const partyContract = {
 		})
 		.errors(hostOnlyErrors)
 		.input(partyRequestInput)
+		.output(partyDetailSchema),
+	/** 인증샷 올리기. 모임이 시작한 뒤 모임장과 확정된 참여자만, 모임마다 10장까지. */
+	addPhoto: oc
+		.route({
+			method: "POST",
+			path: "/parties/{id}/photos",
+			summary: "Add a photo of the party",
+			tags: ["parties"],
+		})
+		.errors({
+			NOT_FOUND: { message: "Party not found" },
+			NOT_ALLOWED: {
+				status: 403,
+				message: "Only the host and members can add photos once the party has started",
+			},
+			TOO_MANY: { status: 409, message: "The party already has enough photos" },
+		})
+		.input(partyIdInput.extend({ file: imageFileSchema }))
 		.output(partyDetailSchema),
 	/** 참여 취소. 신청 중이면 신청을 거둡니다. 참여 중이 아니면 그대로 성공합니다. */
 	leave: oc

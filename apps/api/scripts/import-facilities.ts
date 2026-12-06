@@ -1,6 +1,7 @@
 // 공공시설 데이터를 Supabase에 적재합니다: `bun run db:import-facilities [엑셀 경로]`.
-// 경로를 안 주면 data/ 안의 가장 최근 public-facilities-*.xls를 씁니다. 원본은
-// data.go.kr "전국공공시설개방정보표준데이터"(15013117)에서 내려받은 엑셀 그대로입니다.
+// 원본은 data.go.kr "전국공공시설개방정보표준데이터"(15013117)입니다.
+// - 기본: .dev.vars의 DATA_GO_KR_KEY로 Open API에서 전체를 받습니다.
+// - 엑셀 경로를 주거나 키가 없으면 엑셀을 씁니다(경로가 없으면 data/ 안의 가장 최근 public-facilities-*.xls).
 // 여러 번 돌려도 됩니다. 같은 공간(기관·건물·이름·주소가 같음)은 새 값으로 덮어씁니다.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -9,27 +10,37 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as XLSX from "xlsx";
 import * as schema from "../src/db/schema";
+import { fetchFacilityRows } from "./lib/facility-api";
 import { type FacilityRow, type RawFacilityRow, toFacilityRow } from "./lib/facility-rows";
-
-const dataDir = path.join(import.meta.dirname, "../data");
-const file =
-	process.argv[2] ??
-	path.join(
-		dataDir,
-		readdirSync(dataDir)
-			.filter((name) => /^public-facilities-.*\.xlsx?$/.test(name))
-			.sort()
-			.at(-1) ?? "",
-	);
 
 const url = process.env.DIRECT_DATABASE_URL;
 if (!url) throw new Error("DIRECT_DATABASE_URL이 .dev.vars에 없어요");
 
-const workbook = XLSX.read(readFileSync(file));
-const sheet = workbook.Sheets[workbook.SheetNames[0] ?? ""];
-if (!sheet) throw new Error(`${file}에 시트가 없어요`);
-// 첫 줄은 빈 줄이고 둘째 줄이 칸 이름입니다.
-const raws = XLSX.utils.sheet_to_json<RawFacilityRow>(sheet, { range: 1, raw: false, defval: "" });
+const apiKey = process.env.DATA_GO_KR_KEY;
+const fileArg = process.argv[2];
+
+function readExcel(file: string): RawFacilityRow[] {
+	const workbook = XLSX.read(readFileSync(file));
+	const sheet = workbook.Sheets[workbook.SheetNames[0] ?? ""];
+	if (!sheet) throw new Error(`${file}에 시트가 없어요`);
+	// 첫 줄은 빈 줄이고 둘째 줄이 칸 이름입니다.
+	return XLSX.utils.sheet_to_json<RawFacilityRow>(sheet, { range: 1, raw: false, defval: "" });
+}
+
+function latestExcel() {
+	const dataDir = path.join(import.meta.dirname, "../data");
+	const name = readdirSync(dataDir)
+		.filter((n) => /^public-facilities-.*\.xlsx?$/.test(n))
+		.sort()
+		.at(-1);
+	if (!name) throw new Error("DATA_GO_KR_KEY도 없고 data/에 공공시설 엑셀도 없어요");
+	return path.join(dataDir, name);
+}
+
+const source = fileArg || !apiKey ? "엑셀" : "Open API";
+const raws =
+	fileArg || !apiKey ? readExcel(fileArg ?? latestExcel()) : await fetchFacilityRows(apiKey);
+console.log(`${source}에서 ${raws.length}행을 받았어요`);
 
 const byId = new Map<string, FacilityRow>();
 let skipped = 0;

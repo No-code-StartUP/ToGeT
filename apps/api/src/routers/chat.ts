@@ -10,7 +10,7 @@ import {
 	toGroupMessage,
 } from "../group-chat";
 import { authed } from "../orpc";
-import type { ImageStorage } from "../storage";
+import { type ImageStorage, imageExtension } from "../storage";
 import { ensureChatRoom, selectParties } from "./party";
 
 const { chatMessages, chatRooms, parties, partyMembers, partyMessages, partyRequests, profiles } =
@@ -104,13 +104,6 @@ async function roomView(
 		messages: messages.map((m) => toMessage(m, userId, urls)),
 	};
 }
-
-const IMAGE_EXTENSIONS: Record<string, string> = {
-	"image/jpeg": "jpg",
-	"image/png": "png",
-	"image/webp": "webp",
-	"image/gif": "gif",
-};
 
 export const chatRouter = {
 	open: authed.chat.open.handler(async ({ context, input, errors }) => {
@@ -232,8 +225,7 @@ export const chatRouter = {
 		if (!room) throw errors.NOT_FOUND();
 		// zod가 타입만 간단히 선언한 File이라, 실제 값(Workers의 File = Blob)으로 다룹니다.
 		const file = input.file as unknown as Blob;
-		const ext = IMAGE_EXTENSIONS[file.type] ?? "jpg";
-		const path = `${room.id}/${crypto.randomUUID()}.${ext}`;
+		const path = `${room.id}/${crypto.randomUUID()}.${imageExtension(file.type)}`;
 		await storage.upload(path, file, file.type);
 		const [message] = await db
 			.insert(chatMessages)

@@ -1,16 +1,26 @@
-import { and, asc, desc, eq, getTableColumns, isNull, lte, or, sql } from "drizzle-orm";
+import { MAX_PARTY_PHOTOS } from "@app/contract";
+import { and, asc, desc, eq, getTableColumns, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { publicRecords } from "../attendance";
 import { type Db, schema } from "../db";
-import { distanceMetersSql, facilityLabel } from "../geo";
+import { describeAccess, distanceMetersSql, facilityLabel } from "../geo";
 import { authed } from "../orpc";
+import { type ImageStorage, imageExtension } from "../storage";
 import { findFacility } from "./facility";
 import { myPlace } from "./profile";
 
 /** 홈에서 "우리 동네" 모임으로 보는 거리. */
 const NEARBY_METERS = 20_000;
 
-const { chatMessages, chatRooms, facilities, parties, partyMembers, partyRequests, profiles } =
-	schema;
+const {
+	chatMessages,
+	chatRooms,
+	facilities,
+	parties,
+	partyMembers,
+	partyPhotos,
+	partyRequests,
+	profiles,
+} = schema;
 
 /**
  * 모임 행에 모임장 닉네임을 붙여 계약의 `Party` 모양으로 고릅니다. 만날 곳은 모임장과
@@ -27,10 +37,10 @@ export function selectParties(db: Db) {
 type MyRole = "host" | "member" | "pending" | "rejected" | "none";
 
 /** 모임 상세. 없으면 null. */
-async function partyDetail(db: Db, userId: string, id: string) {
+async function partyDetail(db: Db, storage: ImageStorage, userId: string, id: string) {
 	const [party] = await selectParties(db).where(eq(parties.id, id));
 	if (!party) return null;
-	const [members, facility, [request], [secret]] = await Promise.all([
+	const [members, facility, [request], [secret], history, photoRows] = await Promise.all([
 		db
 			.select({ id: profiles.id, nickname: profiles.nickname })
 			.from(partyMembers)
@@ -43,6 +53,17 @@ async function partyDetail(db: Db, userId: string, id: string) {
 			.from(partyRequests)
 			.where(and(eq(partyRequests.partyId, id), eq(partyRequests.userId, userId))),
 		db.select({ meetingPoint: parties.meetingPoint }).from(parties).where(eq(parties.id, id)),
+		hostHistory(db, party.hostId, id),
+		db
+			.select({ id: partyPhotos.id, path: partyPhotos.path })
+			.from(partyPhotos)
+			.where(eq(partyPhotos.partyId, id))
+			.orderBy(asc(partyPhotos.createdAt)),
+	]);
+	// 이 모임의 인증샷과 지난 모임의 대표 사진을 한 번에 서명합니다.
+	const urls = await storage.signedUrls([
+		...photoRows.map((p) => p.path),
+		...history.recent.flatMap((p) => (p.photoPath ? [p.photoPath] : [])),
 	]);
 	const myRole: MyRole =
 		party.hostId === userId
@@ -70,6 +91,56 @@ async function partyDetail(db: Db, userId: string, id: string) {
 		isFull: party.memberCount >= party.capacity,
 		meetingPoint: canSee ? meetingPoint : null,
 		meetingPointLocked: !canSee && meetingPoint !== null,
+		hostHistory: {
+			count: history.count,
+			recent: history.recent.map(({ photoPath, ...row }) => ({
+				...row,
+				photoUrl: photoPath ? (urls.get(photoPath) ?? null) : null,
+			})),
+		},
+		photos: photoRows.flatMap((p) => {
+			const url = urls.get(p.path);
+			return url ? [{ id: p.id, url }] : [];
+		}),
+		canAddPhoto:
+			canSee && Date.parse(party.startsAt) <= Date.now() && photoRows.length < MAX_PARTY_PHOTOS,
+	};
+}
+
+/**
+ * 하위 쿼리에서 바깥 모임의 id. Drizzle은 표 하나만 고르는 쿼리에서 칸 이름 앞의 표 이름을
+ * 떼서(`"id"`), 하위 쿼리 안에서는 party_photos.id로 읽힙니다. 그래서 표 이름까지 적습니다.
+ */
+const partyIdColumn = sql`${sql.identifier("parties")}.${sql.identifier("id")}`;
+
+/** 모임장이 전에 연, 이미 끝난 모임 수와 최근 5개(몇 번째 모임이었는지 포함). */
+async function hostHistory(db: Db, hostId: string, exceptId: string) {
+	const ended = and(
+		eq(parties.hostId, hostId),
+		lte(parties.endsAt, sql`now()`),
+		ne(parties.id, exceptId),
+	);
+	const rows = await db
+		.select({
+			id: parties.id,
+			title: parties.title,
+			place: parties.place,
+			startsAt: parties.startsAt,
+			memberCount: parties.memberCount,
+			photoPath: sql<string | null>`(
+				select pp.path from ${partyPhotos} pp where pp.party_id = ${partyIdColumn}
+				order by pp.created_at limit 1
+			)`,
+			round: sql<number>`(row_number() over (order by ${parties.startsAt}))::int`,
+			count: sql<number>`(count(*) over ())::int`,
+		})
+		.from(parties)
+		.where(ended)
+		.orderBy(desc(parties.startsAt))
+		.limit(5);
+	return {
+		count: rows[0]?.count ?? 0,
+		recent: rows.map(({ count: _, ...row }) => row),
 	};
 }
 
@@ -150,7 +221,7 @@ async function joinOrRequest(
 }
 
 export const partyRouter = {
-	/** 내 장소에서 가까운(시설이 20km 안) 모임만. 정렬은 `sort`. */
+	/** 내 장소에서 가까운(시설이 20km 안), 아직 끝나지 않은 모임만. 정렬은 `sort`. */
 	list: authed.party.list.handler(async ({ context, input }) => {
 		const place = await myPlace(context.db, context.userId);
 		const distance = distanceMetersSql(facilities.lat, facilities.lng, place);
@@ -158,32 +229,76 @@ export const partyRouter = {
 			latest: [desc(parties.createdAt)],
 			// 장소 없는 모임은 맨 뒤.
 			nearby: [sql`${distance} asc nulls last`, desc(parties.createdAt)],
-			// 다가오는 모임을 가까운 일정부터, 지난 모임은 그 뒤에 최근 것부터.
-			soonest: [
-				sql`${parties.endsAt} < now()`,
-				sql`case when ${parties.endsAt} >= now() then ${parties.startsAt} end asc`,
-				desc(parties.startsAt),
-			],
+			// 다가오는 모임을 가까운 일정부터.
+			soonest: [asc(parties.startsAt)],
 		}[input.sort];
-		return selectParties(context.db)
+		const { meetingPoint: _, ...columns } = getTableColumns(parties);
+		const rows = await context.db
+			.select({ ...columns, hostName: profiles.nickname, distance })
+			.from(parties)
+			.innerJoin(profiles, eq(parties.hostId, profiles.id))
 			.leftJoin(facilities, eq(parties.facilityId, facilities.id))
 			.where(
 				and(
 					input.category ? eq(parties.category, input.category) : undefined,
 					or(isNull(parties.facilityId), lte(distance, NEARBY_METERS)),
+					// 끝난 모임은 홈에서 빼고 기록 탭에서 봅니다.
+					gt(parties.endsAt, sql`now()`),
 				),
 			)
 			.orderBy(...order);
+		return rows.map(({ distance: meters, ...party }) => ({
+			...party,
+			access: meters === null ? null : describeAccess(meters),
+		}));
+	}),
+
+	mine: authed.party.mine.handler(async ({ context }) => {
+		const me = context.userId;
+		const role = sql<"host" | "member" | "pending">`case
+			when ${parties.hostId} = ${me} then 'host'
+			when exists (select 1 from ${partyMembers} m where m.party_id = ${parties.id} and m.user_id = ${me}) then 'member'
+			else 'pending' end`;
+		const mineWhere = or(
+			eq(parties.hostId, me),
+			sql`exists (select 1 from ${partyMembers} m where m.party_id = ${parties.id} and m.user_id = ${me})`,
+			sql`exists (select 1 from ${partyRequests} r where r.party_id = ${parties.id} and r.user_id = ${me} and r.status = 'pending')`,
+		);
+		const { meetingPoint: _, ...columns } = getTableColumns(parties);
+		const select = () =>
+			context.db
+				.select({ ...columns, hostName: profiles.nickname, myRole: role })
+				.from(parties)
+				.innerJoin(profiles, eq(parties.hostId, profiles.id));
+		const [upcoming, past] = await Promise.all([
+			select()
+				.where(and(mineWhere, gt(parties.endsAt, sql`now()`)))
+				.orderBy(asc(parties.startsAt)),
+			// 끝난 신청 대기는 의미가 없어서 모임장·참여자로 함께한 모임만.
+			select()
+				.where(
+					and(
+						lte(parties.endsAt, sql`now()`),
+						or(
+							eq(parties.hostId, me),
+							sql`exists (select 1 from ${partyMembers} m where m.party_id = ${parties.id} and m.user_id = ${me})`,
+						),
+					),
+				)
+				.orderBy(desc(parties.startsAt))
+				.limit(10),
+		]);
+		return [...upcoming, ...past];
 	}),
 
 	get: authed.party.get.handler(async ({ context, input, errors }) => {
-		const detail = await partyDetail(context.db, context.userId, input.id);
+		const detail = await partyDetail(context.db, context.storage, context.userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();
 		return detail;
 	}),
 
 	join: authed.party.join.handler(async ({ context, input, errors }) => {
-		const { db, userId } = context;
+		const { db, storage, userId } = context;
 		const outcome = await db.transaction((tx) =>
 			joinOrRequest(tx, input.id, userId, input.message),
 		);
@@ -197,13 +312,13 @@ export const partyRouter = {
 				await db.insert(chatMessages).values({ roomId, senderId: userId, body: input.message });
 			}
 		}
-		const detail = await partyDetail(db, userId, input.id);
+		const detail = await partyDetail(db, storage, userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();
 		return detail;
 	}),
 
 	approve: authed.party.approve.handler(async ({ context, input, errors }) => {
-		const { db, userId } = context;
+		const { db, storage, userId } = context;
 		const hostId = await db.transaction(async (tx) => {
 			const [party] = await tx
 				.select({
@@ -236,13 +351,32 @@ export const partyRouter = {
 			return party.hostId;
 		});
 		await noteInRoom(db, input.id, input.userId, hostId, "참여를 확정했어요");
-		const detail = await partyDetail(db, userId, input.id);
+		const detail = await partyDetail(db, storage, userId, input.id);
+		if (!detail) throw errors.NOT_FOUND();
+		return detail;
+	}),
+
+	addPhoto: authed.party.addPhoto.handler(async ({ context, input, errors }) => {
+		const { db, storage, userId } = context;
+		const before = await partyDetail(db, storage, userId, input.id);
+		if (!before) throw errors.NOT_FOUND();
+		const started = Date.parse(before.party.startsAt) <= Date.now();
+		if (!started || (before.myRole !== "host" && before.myRole !== "member")) {
+			throw errors.NOT_ALLOWED();
+		}
+		if (!before.canAddPhoto) throw errors.TOO_MANY();
+		// zod가 타입만 간단히 선언한 File이라, 실제 값(Blob)으로 다룹니다.
+		const file = input.file as unknown as Blob;
+		const path = `parties/${input.id}/${crypto.randomUUID()}.${imageExtension(file.type)}`;
+		await storage.upload(path, file, file.type);
+		await db.insert(partyPhotos).values({ partyId: input.id, uploaderId: userId, path });
+		const detail = await partyDetail(db, storage, userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();
 		return detail;
 	}),
 
 	reject: authed.party.reject.handler(async ({ context, input, errors }) => {
-		const { db, userId } = context;
+		const { db, storage, userId } = context;
 		const [party] = await db
 			.select({ hostId: parties.hostId })
 			.from(parties)
@@ -262,13 +396,13 @@ export const partyRouter = {
 			.returning({ userId: partyRequests.userId });
 		if (updated.length === 0) throw errors.NOT_FOUND();
 		await noteInRoom(db, input.id, input.userId, userId, "이번 모임은 함께하기 어려워요");
-		const detail = await partyDetail(db, userId, input.id);
+		const detail = await partyDetail(db, storage, userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();
 		return detail;
 	}),
 
 	leave: authed.party.leave.handler(async ({ context, input, errors }) => {
-		const { db, userId } = context;
+		const { db, storage, userId } = context;
 		await db.transaction(async (tx) => {
 			const [party] = await tx
 				.select({ hostId: parties.hostId })
@@ -298,7 +432,7 @@ export const partyRouter = {
 					.where(eq(parties.id, input.id));
 			}
 		});
-		const detail = await partyDetail(db, userId, input.id);
+		const detail = await partyDetail(db, storage, userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();
 		return detail;
 	}),

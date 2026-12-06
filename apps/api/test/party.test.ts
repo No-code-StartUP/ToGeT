@@ -9,8 +9,9 @@ let meId: string;
 
 const base = {
 	place: "구민체육관",
-	startsAt: "2026-11-28T04:00:00.000Z",
-	endsAt: "2026-11-28T06:00:00.000Z",
+	// 홈 목록은 끝나지 않은 모임만 보여줘서 늘 앞으로 잡습니다.
+	startsAt: new Date(Date.now() + 48 * 3600_000).toISOString(),
+	endsAt: new Date(Date.now() + 50 * 3600_000).toISOString(),
 	capacity: 4,
 };
 
@@ -61,7 +62,7 @@ describe("party API", () => {
 			memberCount: 1,
 			hostId,
 			hostName: "테스터",
-			startsAt: "2026-11-28T04:00:00.000Z",
+			startsAt: base.startsAt,
 		});
 	});
 

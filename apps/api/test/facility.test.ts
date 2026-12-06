@@ -143,6 +143,29 @@ describe("facility API", () => {
 		expect(await me.facility.list({ query: "없는시설" })).toEqual([]);
 	});
 
+	it("finds places by purpose words even when the name doesn't say it", async () => {
+		await insertFacility("studio", {
+			name: "음악연습실",
+			type: "연습실",
+			lat: 37.6324,
+			category: "practice",
+			sport: null,
+		});
+		const me = clientAs(meId);
+		// "합주"는 이름에 없어도 연습·합주 시설로, "스터디"는 스터디·회의 시설로 찾습니다.
+		expect((await me.facility.list({ query: "합주" })).map((f) => f.id)).toEqual(["studio"]);
+		expect((await me.facility.list({ query: "스터디" })).map((f) => f.id)).toEqual(["library"]);
+	});
+
+	it("keeps search results within the radius when asked", async () => {
+		const me = clientAs(meId);
+		const ids = async (radiusKm?: number) =>
+			(await me.facility.list({ query: "체육관", radiusKm })).map((f) => f.id);
+		// "먼 체육관"은 2.2km 떨어져 있습니다.
+		expect(await ids()).toContain("far");
+		expect(await ids(1)).not.toContain("far");
+	});
+
 	it("limits the number of results, also over REST", async () => {
 		expect(await clientAs(meId).facility.list({ limit: 2 })).toHaveLength(2);
 		const rest = await app.request("/api/facilities?category=sports&limit=1", {

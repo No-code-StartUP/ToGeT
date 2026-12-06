@@ -60,8 +60,13 @@ export const facilityListInputSchema = z.object({
 	category: partyCategorySchema.optional(),
 	/** 운동 종목. `category`가 sports일 때 씁니다. */
 	sport: sportSchema.optional(),
-	/** 이름·건물·유형·주소에 들어간 글자. */
+	/**
+	 * 이름·건물·유형·주소에 들어간 글자. "합주", "스터디", "탁구"처럼 목적·종목을 알아볼 수 있는
+	 * 말이면 그 목적·종목의 시설도 함께 찾습니다.
+	 */
 	query: z.string().trim().max(30).optional(),
+	/** 내 장소에서 이 거리(km) 안의 시설만. 없으면 전국. */
+	radiusKm: z.coerce.number().int().min(1).max(500).optional(),
 	// REST(쿼리 문자열)에서도 받을 수 있게 숫자로 바꿉니다.
 	limit: z.coerce.number().int().min(1).max(50).default(20),
 	/** 이 인원 이상 쓸 수 있는 곳만. 수용 인원을 모르는 곳은 남깁니다. */

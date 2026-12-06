@@ -189,8 +189,16 @@ export function splitRegion(jibun: string | null, road: string | null) {
 			sigunguParts.push(token);
 			continue;
 		}
-		if (jibun && /[동읍면가리]$/.test(token) && !/^\d/.test(token)) dong = token;
+		// 도로명 주소도 "○○시 호법면 동산로…"처럼 읍·면은 이름이 그대로 들어 있습니다.
+		const unit = jibun ? /[동읍면가리]$/ : /[읍면]$/;
+		if (unit.test(token) && !/^\d/.test(token)) dong = token;
 		break;
+	}
+	// 지번 주소가 없으면 도로명 주소 끝의 참고 항목에서 동을 찾습니다:
+	// "…매봉로 10 (매탄동)", "…중앙로 5 (영통동, ○○아파트)".
+	if (!dong && road) {
+		const hint = road.match(/\(([^,()]+?[동읍면가리])(?:,[^()]*)?\)\s*$/)?.[1]?.trim();
+		if (hint && !/^\d/.test(hint)) dong = hint;
 	}
 	return { sido, sigungu: sigunguParts.join(" "), dong };
 }
