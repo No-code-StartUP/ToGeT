@@ -25,7 +25,13 @@ type FacilitySearchDialogProps = {
 	onPick: (facility: Facility) => void;
 };
 
-/** 전국 공공시설을 이름·건물·유형·주소로 찾습니다. 결과는 내 장소에서 가까운 순서입니다. */
+/** 처음 찾을 때의 거리. 그 안에 없으면 "더 넓게 찾기"로 전국에서 찾습니다. */
+const NEAR_KM = 20;
+
+/**
+ * 공공시설을 이름·건물·유형·주소와 목적("합주", "스터디")으로 찾습니다.
+ * 결과는 내 장소에서 가까운 순서이고, 처음에는 20km 안만 봅니다.
+ */
 export function FacilitySearchDialog({
 	children,
 	className,
@@ -36,10 +42,24 @@ export function FacilitySearchDialog({
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [debounced] = useDebounceValue(query.trim(), 250);
+	// 넓게 찾은 검색어. 검색어가 바뀌면 다시 가까운 곳부터 봅니다.
+	const [wideFor, setWideFor] = useState<string | null>(null);
+	const wide = wideFor === debounced;
 	const results = useQuery({
-		...orpc.facility.list.queryOptions({ input: { query: debounced, limit: 20, minCapacity } }),
+		...orpc.facility.list.queryOptions({
+			input: { query: debounced, limit: 20, minCapacity, radiusKm: wide ? undefined : NEAR_KM },
+		}),
 		enabled: debounced.length > 0,
 	});
+	const widen = !wide && (
+		<button
+			type="button"
+			onClick={() => setWideFor(debounced)}
+			className="mx-auto mt-2 block rounded-lg border border-border px-3 py-2 text-sm font-medium"
+		>
+			더 넓게 찾기
+		</button>
+	);
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
@@ -75,9 +95,14 @@ export function FacilitySearchDialog({
 							시설을 찾지 못했어요. 잠시 후 다시 시도해주세요.
 						</p>
 					) : results.data.length === 0 ? (
-						<p className="py-6 text-center text-sm text-muted-foreground">
-							'{debounced}'에 맞는 시설이 없어요.
-						</p>
+						<div className="py-6 text-center text-sm text-muted-foreground">
+							<p>
+								{wide
+									? `'${debounced}'에 맞는 시설이 없어요.`
+									: `내 장소 ${NEAR_KM}km 안에는 '${debounced}'에 맞는 시설이 없어요.`}
+							</p>
+							{widen}
+						</div>
 					) : (
 						<ul className="flex flex-col gap-1">
 							{results.data.map((facility) => (
@@ -102,10 +127,16 @@ export function FacilitySearchDialog({
 											<span className="text-xs leading-[17px] text-muted-foreground">
 												{facilitySummaryLine(facility)}
 											</span>
+											{facility.distanceMeters > NEAR_KM * 1000 && (
+												<span className="text-xs leading-[17px] font-medium text-destructive">
+													내 장소에서 멀어요. 다른 지역이 아닌지 확인해주세요.
+												</span>
+											)}
 										</span>
 									</button>
 								</li>
 							))}
+							{results.data.length < 20 && <li>{widen}</li>}
 						</ul>
 					)}
 				</div>

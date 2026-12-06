@@ -1,4 +1,4 @@
-import { type PartyCategory, type Sport, sportFromText } from "@app/contract";
+import { categoryFromText, type PartyCategory, type Sport, sportFromText } from "@app/contract";
 import { and, asc, eq, gte, ilike, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { AiUnavailableError } from "../ai";
 import { type Db, schema } from "../db";
@@ -184,6 +184,9 @@ export const facilityRouter = {
 		const place = await myPlace(context.db, context.userId);
 		const { query, distanceMeters } = selectFacilities(context.db, place);
 		const pattern = input.query ? `%${input.query.replace(/[\\%_]/g, "")}%` : undefined;
+		// "합주"라고 찾으면 이름에 합주가 없어도 연습·합주 시설을, "탁구"면 탁구장을 함께 찾습니다.
+		const sportWord = input.query ? sportFromText(input.query) : null;
+		const purposeWord = input.query && !sportWord ? categoryFromText(input.query) : null;
 
 		const rows = await query
 			.where(
@@ -201,8 +204,11 @@ export const facilityRouter = {
 								ilike(f.venue, pattern),
 								ilike(f.type, pattern),
 								ilike(f.address, pattern),
+								sportWord ? eq(f.sport, sportWord) : undefined,
+								purposeWord ? eq(f.category, purposeWord) : undefined,
 							)
 						: undefined,
+					input.radiusKm ? lte(distanceMeters, input.radiusKm * 1000) : undefined,
 				),
 			)
 			.orderBy(...tooBigLast(input.minCapacity), asc(distanceMeters))
