@@ -17,7 +17,8 @@ import {
 import { attendanceCount } from "@/entities/record";
 import { useOpenChat } from "@/features/chat/open";
 import { PartyMembershipBar } from "@/features/party/join";
-import { Badge, Skeleton } from "@/shared/ui";
+import { PartyPhotoButton } from "@/features/party/photo";
+import { Badge, PhotoThumb, Skeleton } from "@/shared/ui";
 
 export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ params }) => {
 	const { pop, push } = useFlow();
@@ -161,6 +162,29 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 				)}
 			</Section>
 
+			{(detail.photos.length > 0 || detail.canAddPhoto) && (
+				<Section title="인증샷">
+					<ul className="grid grid-cols-3 gap-2">
+						{detail.photos.map((photo, i) => (
+							<li key={photo.id}>
+								<a href={photo.url} target="_blank" rel="noreferrer">
+									<PhotoThumb
+										src={photo.url}
+										alt={`${party.title} 인증샷 ${i + 1}`}
+										className="aspect-square size-full rounded-xl"
+									/>
+								</a>
+							</li>
+						))}
+						{detail.canAddPhoto && (
+							<li>
+								<PartyPhotoButton partyId={party.id} />
+							</li>
+						)}
+					</ul>
+				</Section>
+			)}
+
 			<HostHistory history={detail.hostHistory} hostName={party.hostName} />
 
 			{facility && (
@@ -200,9 +224,22 @@ function HostHistory({
 							onClick={() => push("PartyDetailPage", { partyId: past.id })}
 							className="flex w-full items-center gap-3 py-3 text-left"
 						>
-							<span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs leading-[17px] font-bold">
-								{past.round}회차
-							</span>
+							{past.photoUrl ? (
+								<span className="relative shrink-0">
+									<PhotoThumb
+										src={past.photoUrl}
+										alt={`${past.title} 인증샷`}
+										className="size-11"
+									/>
+									<span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-primary px-1 text-[10px] leading-[14px] font-bold whitespace-nowrap text-primary-foreground">
+										{past.round}회차
+									</span>
+								</span>
+							) : (
+								<span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs leading-[17px] font-bold">
+									{past.round}회차
+								</span>
+							)}
 							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 								<span className="truncate text-sm leading-5 font-medium">{past.title}</span>
 								<span className="truncate text-xs leading-[17px] text-muted-foreground">

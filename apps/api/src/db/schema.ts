@@ -344,6 +344,27 @@ export const reviews = pgTable(
 	],
 ).enableRLS();
 
+/**
+ * 모임 인증샷. 모임이 시작한 뒤 모임장과 확정된 참여자가 올리고, 모임 상세(그리고 같은
+ * 모임장의 다음 모임의 "지난 모임")에서 누구나 봅니다. 파일은 chat-images 버킷의
+ * `parties/<모임 id>/…`에 있습니다.
+ */
+export const partyPhotos = pgTable(
+	"party_photos",
+	{
+		id: id(),
+		partyId: text("party_id")
+			.notNull()
+			.references(() => parties.id, { onDelete: "cascade" }),
+		uploaderId: uuid("uploader_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		path: text("path").notNull(),
+		createdAt: createdAt(),
+	},
+	(t) => [index("party_photos_party_id_idx").on(t.partyId, t.createdAt)],
+).enableRLS();
+
 /** 모임 하나를 두고 참여하려는 사람(guest)과 모임장이 나누는 1:1 대화방. */
 export const chatRooms = pgTable(
 	"chat_rooms",

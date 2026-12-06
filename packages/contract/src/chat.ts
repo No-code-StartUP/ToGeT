@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { publicRecordSchema } from "./feedback";
+import { imageFileSchema } from "./image";
 import { partySchema } from "./party";
 
 export const chatMessageSchema = z.object({
@@ -64,17 +65,9 @@ export const chatSendInputSchema = z.object({
 	body: z.string().trim().min(1, "메시지를 입력해주세요").max(1000, "1000자 이내로 입력해주세요"),
 });
 
-/** 보낼 수 있는 사진: 10MB 이하 JPG·PNG·WEBP·GIF. */
-export const MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024;
 export const chatImageInputSchema = z.object({
 	roomId: z.string(),
-	file: z
-		.file()
-		.max(MAX_CHAT_IMAGE_BYTES, "10MB 이하 사진만 보낼 수 있어요")
-		.mime(
-			["image/jpeg", "image/png", "image/webp", "image/gif"],
-			"사진(JPG, PNG, WEBP, GIF)만 보낼 수 있어요",
-		),
+	file: imageFileSchema,
 });
 
 /** 단체방 메시지. 여러 사람이 말하므로 보낸 사람 이름을 함께 줍니다. */

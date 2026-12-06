@@ -1,3 +1,4 @@
+import { isDefinedError, safe } from "@orpc/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
 import { clientAs, createUser, db } from "./client";
@@ -100,5 +101,32 @@ describe("host history on the party detail", () => {
 			count: 0,
 			recent: [],
 		});
+	});
+});
+
+describe("party photos", () => {
+	const photo = () => new File([new Uint8Array(100)], "shot.jpg", { type: "image/jpeg" });
+
+	it("lets members add photos once the party has started, and shows them to everyone", async () => {
+		const detail = await clientAs(meId).party.addPhoto({ id: "past", file: photo() });
+		expect(detail.photos).toHaveLength(1);
+		expect(detail.photos[0]?.url).toMatch(/^signed:\/\/parties\/past\/.+\.jpg$/);
+		// 같은 모임장의 다른 모임에서 지난 모임의 대표 사진으로 보입니다.
+		const next = await clientAs(meId).party.get({ id: "joined" });
+		const past = next.hostHistory.recent.find((p) => p.id === "past");
+		expect(past?.photoUrl).toBe(detail.photos[0]?.url);
+		const stranger = await createUser("구경꾼");
+		const seen = await clientAs(stranger).party.get({ id: "past" });
+		expect(seen.photos).toHaveLength(1);
+		expect(seen.canAddPhoto).toBe(false);
+	});
+
+	it("refuses photos before the start and from people who were not in it", async () => {
+		const [early] = await safe(clientAs(meId).party.addPhoto({ id: "joined", file: photo() }));
+		expect(isDefinedError(early) && early.code).toBe("NOT_ALLOWED");
+		const stranger = await createUser("남");
+		const [outsider] = await safe(clientAs(stranger).party.addPhoto({ id: "past", file: photo() }));
+		expect(isDefinedError(outsider) && outsider.code).toBe("NOT_ALLOWED");
+		expect((await clientAs(meId).party.get({ id: "joined" })).canAddPhoto).toBe(false);
 	});
 });

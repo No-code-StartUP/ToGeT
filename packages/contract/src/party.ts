@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { facilitySchema } from "./facility";
 import { attendanceSchema } from "./feedback";
+import { imageFileSchema } from "./image";
 import { partyCategorySchema } from "./party-category";
 
 export {
@@ -90,6 +91,12 @@ export const myPartySchema = partySchema.extend({
 });
 export type MyParty = z.infer<typeof myPartySchema>;
 
+/** 모임 인증샷. `url`은 하루 동안 열리는 서명된 주소입니다. */
+export const partyPhotoSchema = z.object({ id: z.string(), url: z.string() });
+
+/** 한 모임에 올릴 수 있는 인증샷 수. */
+export const MAX_PARTY_PHOTOS = 10;
+
 /** 모임 상세: 참여자, 장소(공공시설) 정보, 나와의 관계. */
 export const partyDetailSchema = z.object({
 	party: partySchema,
@@ -127,9 +134,15 @@ export const partyDetailSchema = z.object({
 				place: z.string(),
 				startsAt: z.iso.datetime(),
 				memberCount: z.number().int(),
+				/** 그 모임의 첫 인증샷. 없으면 null. */
+				photoUrl: z.string().nullable(),
 			}),
 		),
 	}),
+	/** 이 모임의 인증샷(올린 순서). */
+	photos: z.array(partyPhotoSchema),
+	/** 지금 내가 인증샷을 올릴 수 있는지: 모임이 시작했고, 모임장이거나 확정된 참여자이고, 자리가 남음. */
+	canAddPhoto: z.boolean(),
 });
 
 export type PartyDetail = z.infer<typeof partyDetailSchema>;
@@ -219,6 +232,24 @@ export const partyContract = {
 		})
 		.errors(hostOnlyErrors)
 		.input(partyRequestInput)
+		.output(partyDetailSchema),
+	/** 인증샷 올리기. 모임이 시작한 뒤 모임장과 확정된 참여자만, 모임마다 10장까지. */
+	addPhoto: oc
+		.route({
+			method: "POST",
+			path: "/parties/{id}/photos",
+			summary: "Add a photo of the party",
+			tags: ["parties"],
+		})
+		.errors({
+			NOT_FOUND: { message: "Party not found" },
+			NOT_ALLOWED: {
+				status: 403,
+				message: "Only the host and members can add photos once the party has started",
+			},
+			TOO_MANY: { status: 409, message: "The party already has enough photos" },
+		})
+		.input(partyIdInput.extend({ file: imageFileSchema }))
 		.output(partyDetailSchema),
 	/** 참여 취소. 신청 중이면 신청을 거둡니다. 참여 중이 아니면 그대로 성공합니다. */
 	leave: oc

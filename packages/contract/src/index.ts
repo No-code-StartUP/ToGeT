@@ -52,7 +52,6 @@ export {
 	type GroupRoomSummary,
 	type GuestStatus,
 	guestStatusSchema,
-	MAX_CHAT_IMAGE_BYTES,
 } from "./chat";
 export { type Facility, type FacilitySort, facilitySchema, facilitySortSchema } from "./facility";
 export {
@@ -66,9 +65,11 @@ export {
 	type PublicRecord,
 	praiseSchema,
 } from "./feedback";
+export { imageFileSchema, MAX_CHAT_IMAGE_BYTES } from "./image";
 export {
 	type JoinMode,
 	joinModeSchema,
+	MAX_PARTY_PHOTOS,
 	type MyParty,
 	myPartySchema,
 	type Party,
