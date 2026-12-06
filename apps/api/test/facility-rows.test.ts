@@ -90,6 +90,19 @@ describe("facility rows (공공데이터 정리)", () => {
 		});
 	});
 
+	it("takes the 동 from the road address note when there is no 지번 address", () => {
+		expect(splitRegion(null, "경기도 수원시 영통구 매봉로 10 (매탄동)")).toEqual({
+			sido: "경기도",
+			sigungu: "수원시 영통구",
+			dong: "매탄동",
+		});
+		expect(splitRegion(null, "경기도 수원시 영통구 중앙로 5 (영통동, 신나무실아파트)").dong).toBe(
+			"영통동",
+		);
+		expect(splitRegion(null, "서울특별시 중구 세종대로 110 (2층)").dong).toBeNull();
+		expect(splitRegion(null, "경기도 이천시 호법면 동산로395번길 139-38").dong).toBe("호법면");
+	});
+
 	it("turns homepage text into an openable https URL", () => {
 		expect(normalizeUrl("www.dge.go.kr/dccs")).toBe("https://www.dge.go.kr/dccs");
 		expect(normalizeUrl(" https://lll.daedeok.go.kr ")).toBe("https://lll.daedeok.go.kr/");

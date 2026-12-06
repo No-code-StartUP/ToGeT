@@ -51,8 +51,8 @@ erDiagram
 
 ### 공공시설
 
-**`facilities`**: data.go.kr "전국공공시설개방정보표준데이터"(15013117)를 엑셀로 받아
-`bun run db:import-facilities`로 넣습니다(약 7,157곳, 분기마다 갱신).
+**`facilities`**: data.go.kr "전국공공시설개방정보표준데이터"(15013117)를
+`bun run db:import-facilities`가 Open API로 받아 넣습니다(약 7,157곳). 인증키가 없으면 같은 데이터의 엑셀을 씁니다.
 
 | 칸 | 뜻 |
 |---|---|
