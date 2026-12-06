@@ -54,7 +54,7 @@ RLS가 켜져 있고 정책이 없어서, 브라우저의 publishable 키로는 
 안 나오고 검색으로만 찾습니다. 규칙을 바꾸면 `db:import-facilities`를 다시 돌립니다. 가까운 순서는 사용자의
 내 장소(`profiles.place_*`, 기본값 행신동)에서 하버사인 직선거리로 SQL에서 정렬합니다.
 내 장소는 `profile.updatePlace`로 시설 데이터의 시·군·구(·동)를 고르면 그 지역 시설들의
-평균 위치로 바뀝니다(`region` 라우터가 고를 수 있는 지역 목록을 줌). 홈 모임 목록은 내
+평균 위치로 바뀝니다(`region` 라우터가 고를 수 있는 지역 목록과, "영통"처럼 동 이름으로 찾은 동네(`searchDongs`)를 줌). 홈 모임 목록은 내
 장소에서 20km 안의 시설에서 열리는, 아직 끝나지 않은 모임만 보여줍니다.
 시설 검색(`facility.list`의 `query`)은 글자뿐 아니라 `@app/contract`의 `sportFromText`·`categoryFromText`로
 알아본 종목·목적("합주" → 연습·합주)의 시설도 찾고, 웹은 먼저 `radiusKm: 20`으로 찾은 뒤 "더 넓게 찾기"로 전국을 봅니다.

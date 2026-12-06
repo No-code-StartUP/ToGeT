@@ -59,6 +59,14 @@ describe("region API", () => {
 		const dongs = await clientAs(meId).region.dongs({ sido: "서울특별시", sigungu: "중구" });
 		expect(dongs).toEqual([{ dong: "명동", facilityCount: 1 }]);
 	});
+
+	it("finds neighborhoods by name across districts", async () => {
+		const found = await clientAs(meId).region.searchDongs({ query: "남포" });
+		expect(found).toEqual([
+			{ sido: "부산광역시", sigungu: "중구", label: "부산 중구", dong: "남포동", facilityCount: 1 },
+		]);
+		expect(await clientAs(meId).region.searchDongs({ query: "없는동" })).toEqual([]);
+	});
 });
 
 describe("my place", () => {

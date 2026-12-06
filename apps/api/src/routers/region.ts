@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, ne, sql } from "drizzle-orm";
 import { type Db, schema } from "../db";
 import { authed } from "../orpc";
 
@@ -56,4 +56,27 @@ export const regionRouter = {
 			.groupBy(f.dong)
 			.orderBy(asc(f.dong)),
 	),
+
+	searchDongs: authed.region.searchDongs.handler(async ({ context, input }) => {
+		const pattern = `%${input.query.replace(/[\\%_]/g, "")}%`;
+		const [rows, ambiguous] = await Promise.all([
+			context.db
+				.select({
+					sido: f.sido,
+					sigungu: f.sigungu,
+					dong: sql<string>`${f.dong}`,
+					facilityCount: count(),
+				})
+				.from(f)
+				.where(and(ilike(f.dong, pattern), ne(f.sigungu, ""), eq(f.active, true)))
+				.groupBy(f.sido, f.sigungu, f.dong)
+				.orderBy(desc(count()), asc(f.dong))
+				.limit(20),
+			ambiguousSigungus(context.db),
+		]);
+		return rows.map((row) => ({
+			...row,
+			label: ambiguous.has(row.sigungu) ? `${shortSido(row.sido)} ${row.sigungu}` : row.sigungu,
+		}));
+	}),
 };

@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
+import { useDebounceValue } from "usehooks-ts";
 import { orpc } from "@/shared/api";
 import {
 	Dialog,
@@ -67,23 +68,43 @@ export function PlaceChangeDialog({ children, className, ...rest }: PlaceChangeD
 						}
 					/>
 				) : (
-					<DistrictStep onPick={setDistrict} />
+					<DistrictStep
+						onPick={setDistrict}
+						pending={change.isPending}
+						onPickDong={(d) => change.mutate({ sido: d.sido, sigungu: d.sigungu, dong: d.dong })}
+					/>
 				)}
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function DistrictStep({ onPick }: { onPick: (district: District) => void }) {
+function DistrictStep({
+	onPick,
+	onPickDong,
+	pending,
+}: {
+	onPick: (district: District) => void;
+	/** 동 이름으로 찾은 동네를 바로 고름. */
+	onPickDong: (dong: District & { dong: string }) => void;
+	pending: boolean;
+}) {
 	const id = useId();
 	const [query, setQuery] = useState("");
 	const { data, isPending, isError } = useQuery(
 		orpc.region.sigungus.queryOptions({ staleTime: Number.POSITIVE_INFINITY }),
 	);
 	const q = query.trim();
+	const [debounced] = useDebounceValue(q, 250);
+	// "영통"처럼 동 이름으로 찾는 사람도 있어서, 시·군·구와 함께 동네도 찾습니다.
+	const dongs = useQuery({
+		...orpc.region.searchDongs.queryOptions({ input: { query: debounced } }),
+		enabled: debounced.length > 0,
+	});
 	const list = (data ?? []).filter(
 		(d) => !q || d.label.includes(q) || d.sido.includes(q) || d.sigungu.includes(q),
 	);
+	const dongList = q ? (dongs.data ?? []) : [];
 
 	return (
 		<>
@@ -97,7 +118,7 @@ function DistrictStep({ onPick }: { onPick: (district: District) => void }) {
 					id={id}
 					value={query}
 					onChange={(e) => setQuery(e.target.value)}
-					placeholder="시·군·구 이름 (예: 고양, 마포)"
+					placeholder="시·군·구나 동 이름 (예: 고양, 영통동)"
 					className={`${fieldInputClass} border border-border pl-9`}
 				/>
 			</label>
@@ -108,8 +129,10 @@ function DistrictStep({ onPick }: { onPick: (district: District) => void }) {
 					<p className="py-6 text-center text-sm text-muted-foreground">
 						지역을 불러오지 못했어요.
 					</p>
-				) : list.length === 0 ? (
-					<p className="py-6 text-center text-sm text-muted-foreground">맞는 지역이 없어요.</p>
+				) : list.length === 0 && dongList.length === 0 ? (
+					<p className="py-6 text-center text-sm text-muted-foreground">
+						{q && dongs.isFetching ? "동네를 찾는 중이에요…" : "맞는 지역이 없어요."}
+					</p>
 				) : (
 					<ul className="flex flex-col">
 						{list.map((d) => (
@@ -125,6 +148,22 @@ function DistrictStep({ onPick }: { onPick: (district: District) => void }) {
 									</span>
 									<span className="text-xs text-muted-foreground">시설 {d.facilityCount}</span>
 									<ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+								</button>
+							</li>
+						))}
+						{dongList.map((d) => (
+							<li key={`${d.sido}-${d.sigungu}-${d.dong}`}>
+								<button
+									type="button"
+									disabled={pending}
+									onClick={() => onPickDong(d)}
+									className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-secondary disabled:opacity-50"
+								>
+									<span className="flex-1 text-sm leading-5">
+										<span className="text-muted-foreground">{d.label} </span>
+										{d.dong}
+									</span>
+									<span className="text-xs text-muted-foreground">시설 {d.facilityCount}</span>
 								</button>
 							</li>
 						))}
