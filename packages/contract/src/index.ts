@@ -69,6 +69,8 @@ export {
 export {
 	type JoinMode,
 	joinModeSchema,
+	type MyParty,
+	myPartySchema,
 	type Party,
 	type PartyCategory,
 	type PartyCreateInput,

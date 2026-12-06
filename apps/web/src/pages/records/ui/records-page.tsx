@@ -1,5 +1,14 @@
 import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
+import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import {
+	formatPartySchedule,
+	type MyParty,
+	partyStatus,
+	partyStatusLabels,
+	useMyPartiesQuery,
+} from "@/entities/party";
 import {
 	attendanceCount,
 	attendanceRate,
@@ -76,6 +85,8 @@ function RecordContent({ overview }: { overview: RecordOverview }) {
 
 			<FeedbackPrompt />
 
+			<MyParties />
+
 			{overview.reviewTarget && (
 				<ReviewForm
 					key={overview.reviewTarget.visitId}
@@ -115,6 +126,89 @@ function RecordContent({ overview }: { overview: RecordOverview }) {
 				)}
 			</section>
 		</>
+	);
+}
+
+const roleLabels: Record<MyParty["myRole"], string> = {
+	host: "내가 연 모임",
+	member: "참여 확정",
+	pending: "확정 기다리는 중",
+};
+
+/** 내가 열었거나 참여·신청한 모임. 다가오는 모임은 다 보이고, 지난 모임은 3개부터 접습니다. */
+function MyParties() {
+	const { data } = useMyPartiesQuery();
+	const [showAllPast, setShowAllPast] = useState(false);
+	if (!data) return null;
+	const upcoming = data.filter((p) => partyStatus(p) !== "ended");
+	const past = data.filter((p) => partyStatus(p) === "ended");
+	const shownPast = showAllPast ? past : past.slice(0, 3);
+	return (
+		<section className="flex flex-col gap-3" aria-labelledby="my-parties-title">
+			<h2 id="my-parties-title" className="text-lg leading-[25px] font-bold">
+				내 모임
+			</h2>
+			{upcoming.length === 0 ? (
+				<p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
+					다가오는 모임이 없어요. 홈에서 우리 동네 모임을 찾아보세요.
+				</p>
+			) : (
+				<ul className="flex flex-col gap-2">
+					{upcoming.map((party) => (
+						<MyPartyRow key={party.id} party={party} />
+					))}
+				</ul>
+			)}
+			{past.length > 0 && (
+				<>
+					<h3 className="pt-1 text-sm leading-5 font-bold text-muted-foreground">지난 모임</h3>
+					<ul className="flex flex-col gap-2">
+						{shownPast.map((party) => (
+							<MyPartyRow key={party.id} party={party} />
+						))}
+					</ul>
+					{past.length > shownPast.length && (
+						<button
+							type="button"
+							onClick={() => setShowAllPast(true)}
+							className="self-center text-[13px] leading-[18px] text-muted-foreground"
+						>
+							지난 모임 {past.length - shownPast.length}개 더 보기
+						</button>
+					)}
+				</>
+			)}
+		</section>
+	);
+}
+
+function MyPartyRow({ party }: { party: MyParty }) {
+	const { push } = useFlow();
+	const ended = partyStatus(party) === "ended";
+	return (
+		<li>
+			<button
+				type="button"
+				onClick={() => push("PartyDetailPage", { partyId: party.id })}
+				className="flex w-full items-center gap-3 rounded-2xl bg-card px-4 py-3.5 text-left"
+			>
+				<span className="flex min-w-0 flex-1 flex-col gap-1">
+					<span className="text-[11px] leading-[15px] font-bold text-foreground/70">
+						{ended ? partyStatusLabels.ended : roleLabels[party.myRole]}
+						{!ended && party.myRole === "host" && ` · ${party.memberCount}/${party.capacity}명`}
+					</span>
+					<span className="truncate text-[15px] leading-[21px] font-bold">{party.title}</span>
+					<span className="truncate text-xs leading-[17px] text-muted-foreground">
+						{formatPartySchedule(party)} · {party.place}
+					</span>
+				</span>
+				<ChevronRight
+					className="size-[18px] shrink-0 text-muted-foreground"
+					strokeWidth={1.8}
+					aria-hidden
+				/>
+			</button>
+		</li>
 	);
 }
 

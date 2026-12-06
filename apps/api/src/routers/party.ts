@@ -182,6 +182,44 @@ export const partyRouter = {
 		}));
 	}),
 
+	mine: authed.party.mine.handler(async ({ context }) => {
+		const me = context.userId;
+		const role = sql<"host" | "member" | "pending">`case
+			when ${parties.hostId} = ${me} then 'host'
+			when exists (select 1 from ${partyMembers} m where m.party_id = ${parties.id} and m.user_id = ${me}) then 'member'
+			else 'pending' end`;
+		const mineWhere = or(
+			eq(parties.hostId, me),
+			sql`exists (select 1 from ${partyMembers} m where m.party_id = ${parties.id} and m.user_id = ${me})`,
+			sql`exists (select 1 from ${partyRequests} r where r.party_id = ${parties.id} and r.user_id = ${me} and r.status = 'pending')`,
+		);
+		const { meetingPoint: _, ...columns } = getTableColumns(parties);
+		const select = () =>
+			context.db
+				.select({ ...columns, hostName: profiles.nickname, myRole: role })
+				.from(parties)
+				.innerJoin(profiles, eq(parties.hostId, profiles.id));
+		const [upcoming, past] = await Promise.all([
+			select()
+				.where(and(mineWhere, gt(parties.endsAt, sql`now()`)))
+				.orderBy(asc(parties.startsAt)),
+			// 끝난 신청 대기는 의미가 없어서 모임장·참여자로 함께한 모임만.
+			select()
+				.where(
+					and(
+						lte(parties.endsAt, sql`now()`),
+						or(
+							eq(parties.hostId, me),
+							sql`exists (select 1 from ${partyMembers} m where m.party_id = ${parties.id} and m.user_id = ${me})`,
+						),
+					),
+				)
+				.orderBy(desc(parties.startsAt))
+				.limit(10),
+		]);
+		return [...upcoming, ...past];
+	}),
+
 	get: authed.party.get.handler(async ({ context, input, errors }) => {
 		const detail = await partyDetail(context.db, context.userId, input.id);
 		if (!detail) throw errors.NOT_FOUND();

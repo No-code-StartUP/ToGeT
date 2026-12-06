@@ -84,6 +84,12 @@ export const partyCreateInputSchema = partySchema
 
 export type PartyCreateInput = z.infer<typeof partyCreateInputSchema>;
 
+/** 기록 탭의 "내 모임" 하나. host: 내가 연 모임, member: 참여 확정, pending: 확정을 기다리는 중. */
+export const myPartySchema = partySchema.extend({
+	myRole: z.enum(["host", "member", "pending"]),
+});
+export type MyParty = z.infer<typeof myPartySchema>;
+
 /** 모임 상세: 참여자, 장소(공공시설) 정보, 나와의 관계. */
 export const partyDetailSchema = z.object({
 	party: partySchema,
@@ -139,6 +145,13 @@ export const partyContract = {
 			}),
 		)
 		.output(z.array(partyListItemSchema)),
+	/**
+	 * 내가 열었거나 참여·신청한 모임. 아직 끝나지 않은 모임을 다가오는 순서로 먼저 주고,
+	 * 끝난 모임은 최근 것부터 10개까지 뒤에 붙입니다.
+	 */
+	mine: oc
+		.route({ method: "GET", path: "/me/parties", summary: "My parties", tags: ["parties"] })
+		.output(z.array(myPartySchema)),
 	create: oc
 		.route({ method: "POST", path: "/parties", summary: "Create a party", tags: ["parties"] })
 		.errors({ NOT_FOUND: { message: "Facility not found" } })
