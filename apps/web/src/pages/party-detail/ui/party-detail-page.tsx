@@ -9,6 +9,8 @@ import {
 	formatPartySchedule,
 	type PartyDetail,
 	partyCategoryLabels,
+	partyStatus,
+	partyStatusLabels,
 	usePartyQuery,
 } from "@/entities/party";
 import { attendanceCount } from "@/entities/record";
@@ -59,7 +61,7 @@ export const PartyDetailPage: ActivityComponentType<"PartyDetailPage"> = ({ para
 
 function PartyBody({ detail }: { detail: PartyDetail }) {
 	const { push } = useFlow();
-	const { party, members, facility, isFull, meetingPoint, meetingPointLocked } = detail;
+	const { party, members, facility, meetingPoint, meetingPointLocked } = detail;
 	// 단체방은 모임장과 확정된 참여자가 둘 이상일 때부터 엽니다.
 	const inGroup = (detail.myRole === "host" || detail.myRole === "member") && members.length > 1;
 	return (
@@ -67,7 +69,7 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 			<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
 				<div className="flex items-center justify-between gap-2 text-[11px] leading-[15px]">
 					<span className="font-bold text-foreground/70">
-						{isFull ? "모집 마감" : "모집 중"} · {party.memberCount}/{party.capacity}명
+						{partyStatusLabels[partyStatus(party)]} · {party.memberCount}/{party.capacity}명
 					</span>
 					<span className="text-muted-foreground">{partyCategoryLabels[party.category]}</span>
 				</div>

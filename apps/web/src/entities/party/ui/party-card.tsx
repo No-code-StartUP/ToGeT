@@ -1,6 +1,7 @@
 import { dayjs } from "@/shared/lib";
 import { Badge } from "@/shared/ui";
 import { formatPartySchedule } from "../model/format";
+import { partyStatus, partyStatusLabels } from "../model/status";
 import type { Party } from "../model/types";
 
 export function PartyCard({ party }: { party: Party }) {
@@ -8,7 +9,7 @@ export function PartyCard({ party }: { party: Party }) {
 		<article className="flex flex-col gap-[7px] rounded-2xl bg-card p-3.5">
 			<div className="flex items-center justify-between gap-2 text-[11px] leading-[15px]">
 				<span className="font-bold text-foreground/70">
-					모집 중 · {party.memberCount}/{party.capacity}명
+					{partyStatusLabels[partyStatus(party)]} · {party.memberCount}/{party.capacity}명
 				</span>
 				<span className="text-muted-foreground">
 					{party.hostName} · {dayjs(party.createdAt).fromNow()}

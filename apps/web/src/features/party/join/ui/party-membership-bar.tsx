@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { PartyDetail } from "@/entities/party";
+import { type PartyDetail, partyStatus } from "@/entities/party";
 import { Button } from "@/shared/ui";
 import { useJoinParty, useLeaveParty } from "../model/use-membership";
 import { JoinRequestDialog } from "./join-request-dialog";
@@ -35,6 +35,9 @@ export function PartyMembershipBar({ detail, onChat, hostSlot }: PartyMembership
 	}
 
 	if (detail.myRole === "member" || detail.myRole === "pending") {
+		// 시작했거나 끝난 모임은 취소할 수 없어서 버튼을 숨깁니다.
+		const status = partyStatus(detail.party);
+		const canLeave = status !== "ended" && status !== "ongoing";
 		return (
 			<div className="flex flex-col gap-2">
 				{detail.myRole === "pending" && (
@@ -45,29 +48,37 @@ export function PartyMembershipBar({ detail, onChat, hostSlot }: PartyMembership
 				<Button type="button" variant="brand" size="cta" onClick={onChat}>
 					모임장과 대화하기
 				</Button>
-				<button
-					type="button"
-					disabled={leave.isPending}
-					onClick={() => leave.mutate({ id })}
-					className={textButtonClass}
-				>
-					{detail.myRole === "pending" ? "신청 취소" : "참여 취소"}
-				</button>
+				{canLeave && (
+					<button
+						type="button"
+						disabled={leave.isPending}
+						onClick={() => leave.mutate({ id })}
+						className={textButtonClass}
+					>
+						{detail.myRole === "pending" ? "신청 취소" : "참여 취소"}
+					</button>
+				)}
 			</div>
 		);
 	}
 
-	const closed = detail.isFull || detail.myRole === "rejected";
+	const status = partyStatus(detail.party);
+	const started = status === "ended" || status === "ongoing";
+	const closed = detail.isFull || started || detail.myRole === "rejected";
 	const label =
 		detail.myRole === "rejected"
 			? "이번 모임은 함께하기 어려워요"
-			: detail.isFull
-				? "모집 마감"
-				: detail.party.joinMode === "approval"
-					? "참여 신청하기"
-					: join.isPending
-						? "참여하는 중…"
-						: "참여하기";
+			: status === "ended"
+				? "끝난 모임이에요"
+				: status === "ongoing"
+					? "이미 시작한 모임이에요"
+					: detail.isFull
+						? "모집 마감"
+						: detail.party.joinMode === "approval"
+							? "참여 신청하기"
+							: join.isPending
+								? "참여하는 중…"
+								: "참여하기";
 
 	return (
 		<div className="flex gap-2">

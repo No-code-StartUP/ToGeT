@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, isNull, lte, or, sql } from "drizzle-orm";
 import { publicRecords } from "../attendance";
 import { type Db, schema } from "../db";
 import { distanceMetersSql, facilityLabel } from "../geo";
@@ -150,7 +150,7 @@ async function joinOrRequest(
 }
 
 export const partyRouter = {
-	/** 내 장소에서 가까운(시설이 20km 안) 모임만. 정렬은 `sort`. */
+	/** 내 장소에서 가까운(시설이 20km 안), 아직 끝나지 않은 모임만. 정렬은 `sort`. */
 	list: authed.party.list.handler(async ({ context, input }) => {
 		const place = await myPlace(context.db, context.userId);
 		const distance = distanceMetersSql(facilities.lat, facilities.lng, place);
@@ -158,12 +158,8 @@ export const partyRouter = {
 			latest: [desc(parties.createdAt)],
 			// 장소 없는 모임은 맨 뒤.
 			nearby: [sql`${distance} asc nulls last`, desc(parties.createdAt)],
-			// 다가오는 모임을 가까운 일정부터, 지난 모임은 그 뒤에 최근 것부터.
-			soonest: [
-				sql`${parties.endsAt} < now()`,
-				sql`case when ${parties.endsAt} >= now() then ${parties.startsAt} end asc`,
-				desc(parties.startsAt),
-			],
+			// 다가오는 모임을 가까운 일정부터.
+			soonest: [asc(parties.startsAt)],
 		}[input.sort];
 		return selectParties(context.db)
 			.leftJoin(facilities, eq(parties.facilityId, facilities.id))
@@ -171,6 +167,8 @@ export const partyRouter = {
 				and(
 					input.category ? eq(parties.category, input.category) : undefined,
 					or(isNull(parties.facilityId), lte(distance, NEARBY_METERS)),
+					// 끝난 모임은 홈에서 빼고 기록 탭에서 봅니다.
+					gt(parties.endsAt, sql`now()`),
 				),
 			)
 			.orderBy(...order);

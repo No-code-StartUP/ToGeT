@@ -91,9 +91,10 @@ describe("sorting lists", () => {
 		const me = clientAs(meId).party;
 		const ids = async (sort?: "latest" | "nearby" | "soonest") =>
 			(await me.list(sort ? { sort } : {})).map((p) => p.id);
-		expect(await ids()).toEqual(["soon", "next-week", "tomorrow", "past"]);
-		expect(await ids("nearby")).toEqual(["past", "next-week", "tomorrow", "soon"]);
-		expect(await ids("soonest")).toEqual(["soon", "tomorrow", "next-week", "past"]);
+		// 끝난 모임("past")은 목록에 나오지 않습니다.
+		expect(await ids()).toEqual(["soon", "next-week", "tomorrow"]);
+		expect(await ids("nearby")).toEqual(["next-week", "tomorrow", "soon"]);
+		expect(await ids("soonest")).toEqual(["soon", "tomorrow", "next-week"]);
 	});
 
 	it("sorts posts by newest, likes or comments", async () => {
