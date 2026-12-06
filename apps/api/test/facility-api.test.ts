@@ -25,7 +25,7 @@ const item = {
 	latitude: "37.61",
 	longitude: "126.83",
 	referenceDate: "2026-11-30",
-	instt_code: "3940000",
+	insttCode: "3940000",
 };
 
 const page = (items: unknown[], total: number) => ({
@@ -41,6 +41,8 @@ describe("공공데이터 Open API", () => {
 		expect(raw.개방시설명).toBe("행신도서관 동아리실");
 		expect(raw.수용가능인원수).toBe("8");
 		expect(raw.소재지지번주소).toBe("");
+		// 기관 코드는 시설 id의 일부라, 비면 같은 시설이 다른 시설로 다시 들어갑니다.
+		expect(raw.제공기관코드).toBe("3940000");
 
 		const row = await toFacilityRow(raw);
 		expect(row).toMatchObject({

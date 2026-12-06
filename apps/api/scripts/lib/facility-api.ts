@@ -29,7 +29,7 @@ const FIELD_NAMES = {
 	latitude: "위도",
 	longitude: "경도",
 	referenceDate: "데이터기준일자",
-	instt_code: "제공기관코드",
+	insttCode: "제공기관코드",
 } as const satisfies Record<string, keyof RawFacilityRow>;
 
 /** API 응답의 시설 한 건을 엑셀 행과 같은 모양으로 바꿉니다. 없는 칸은 빈 글자입니다. */
