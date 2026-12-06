@@ -21,6 +21,12 @@ function selectPosts(db: Db, userId: string) {
 		.innerJoin(profiles, eq(authorId, profiles.id));
 }
 
+/** 글을 쓴 사람 id. 글이 없으면 null. */
+async function postAuthor(db: Db, id: string) {
+	const [row] = await db.select({ authorId: posts.authorId }).from(posts).where(eq(posts.id, id));
+	return row?.authorId ?? null;
+}
+
 async function postExists(db: Db, id: string) {
 	const [row] = await db.select({ id: posts.id }).from(posts).where(eq(posts.id, id));
 	return !!row;
@@ -102,6 +108,46 @@ export const postRouter = {
 			.where(eq(postComments.id, id ?? ""));
 		if (!comment) throw new Error("Inserted comment not found");
 		return comment;
+	}),
+
+	update: authed.post.update.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		const author = await postAuthor(db, input.id);
+		if (!author) throw errors.NOT_FOUND();
+		if (author !== userId) throw errors.NOT_AUTHOR();
+		const { id, ...fields } = input;
+		await db.update(posts).set(fields).where(eq(posts.id, id));
+		const [post] = await selectPosts(db, userId).where(eq(posts.id, id));
+		if (!post) throw errors.NOT_FOUND();
+		return post;
+	}),
+
+	remove: authed.post.remove.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		const author = await postAuthor(db, input.id);
+		if (!author) throw errors.NOT_FOUND();
+		if (author !== userId) throw errors.NOT_AUTHOR();
+		// 댓글과 공감은 외래 키(on delete cascade)로 함께 지워집니다.
+		await db.delete(posts).where(eq(posts.id, input.id));
+		return { id: input.id };
+	}),
+
+	removeComment: authed.post.removeComment.handler(async ({ context, input, errors }) => {
+		const { db, userId } = context;
+		const [comment] = await db
+			.select({ authorId: postComments.authorId })
+			.from(postComments)
+			.where(and(eq(postComments.id, input.id), eq(postComments.postId, input.postId)));
+		if (!comment) throw errors.NOT_FOUND();
+		if (comment.authorId !== userId) throw errors.NOT_AUTHOR();
+		await db.transaction(async (tx) => {
+			await tx.delete(postComments).where(eq(postComments.id, input.id));
+			await tx
+				.update(posts)
+				.set({ commentCount: sql`greatest(${posts.commentCount} - 1, 0)` })
+				.where(eq(posts.id, input.postId));
+		});
+		return { id: input.id };
 	}),
 
 	toggleLike: authed.post.toggleLike.handler(async ({ context, input, errors }) => {

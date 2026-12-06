@@ -6,11 +6,12 @@ import { useEffect, useRef } from "react";
 import { postCategoryLabels, usePostQuery } from "@/entities/post";
 import { CommentComposer } from "@/features/post/comment";
 import { LikeButton } from "@/features/post/like";
+import { CommentDeleteButton, PostMenu } from "@/features/post/manage";
 import { dayjs } from "@/shared/lib";
 import { Skeleton } from "@/shared/ui";
 
 export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params }) => {
-	const { pop } = useFlow();
+	const { pop, push } = useFlow();
 	const { data, isPending, isError } = usePostQuery(params.postId);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const commentCount = data?.comments.length;
@@ -34,7 +35,14 @@ export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params
 					<button type="button" aria-label="뒤로" onClick={() => pop()}>
 						<ChevronLeft className="size-6 text-primary" strokeWidth={1.8} aria-hidden />
 					</button>
-					<h1 className="text-lg leading-[25px] font-bold text-primary">커뮤니티</h1>
+					<h1 className="flex-1 text-lg leading-[25px] font-bold text-primary">커뮤니티</h1>
+					{data?.post.isMine && (
+						<PostMenu
+							postId={data.post.id}
+							onEdit={() => push("PostEditPage", { postId: data.post.id })}
+							onDeleted={() => pop()}
+						/>
+					)}
 				</header>
 
 				{isPending ? (
@@ -81,10 +89,15 @@ export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params
 									<ul className="flex flex-col gap-2">
 										{data.comments.map((comment) => (
 											<li key={comment.id} className="flex flex-col gap-1 rounded-xl bg-card p-3.5">
-												<span className="text-xs leading-[17px] text-muted-foreground">
-													<b className="font-bold text-foreground">{comment.authorName}</b>
-													{comment.isMine && " (나)"} · {dayjs(comment.createdAt).fromNow()}
-												</span>
+												<div className="flex items-center justify-between gap-2">
+													<span className="text-xs leading-[17px] text-muted-foreground">
+														<b className="font-bold text-foreground">{comment.authorName}</b>
+														{comment.isMine && " (나)"} · {dayjs(comment.createdAt).fromNow()}
+													</span>
+													{comment.isMine && (
+														<CommentDeleteButton postId={data.post.id} commentId={comment.id} />
+													)}
+												</div>
 												<p className="text-sm leading-5 whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
 													{comment.body}
 												</p>

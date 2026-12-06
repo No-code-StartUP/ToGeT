@@ -18,6 +18,7 @@ export {
 	CardTitle,
 } from "./card";
 export { Chip } from "./chip";
+export { ConfirmDialog } from "./confirm-dialog";
 export {
 	Dialog,
 	DialogClose,

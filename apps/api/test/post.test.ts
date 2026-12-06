@@ -106,4 +106,52 @@ describe("writing, comments and likes", () => {
 		const [like] = await safe(clientAs(meId).post.toggleLike({ id: "missing" }));
 		expect(isDefinedError(like) && like.code).toBe("NOT_FOUND");
 	});
+
+	it("lets only the author edit and delete a post, with its comments and likes", async () => {
+		const me = clientAs(meId);
+		const mine = await me.post.create({ category: "chat", title: "처음 제목", body: "처음 내용" });
+		const edited = await me.post.update({
+			id: mine.id,
+			category: "tip",
+			title: "고친 제목",
+			body: "고친 내용",
+		});
+		expect(edited).toMatchObject({
+			id: mine.id,
+			category: "tip",
+			title: "고친 제목",
+			isMine: true,
+		});
+
+		const other = await createUser("남");
+		await clientAs(other).post.comment({ postId: mine.id, body: "댓글" });
+		await clientAs(other).post.toggleLike({ id: mine.id });
+		const [notMine] = await safe(
+			clientAs(other).post.update({ id: mine.id, category: "chat", title: "x", body: "x" }),
+		);
+		expect(isDefinedError(notMine) && notMine.code).toBe("NOT_AUTHOR");
+		const [cannotDelete] = await safe(clientAs(other).post.remove({ id: mine.id }));
+		expect(isDefinedError(cannotDelete) && cannotDelete.code).toBe("NOT_AUTHOR");
+
+		expect(await me.post.remove({ id: mine.id })).toEqual({ id: mine.id });
+		const [gone] = await safe(me.post.get({ id: mine.id }));
+		expect(isDefinedError(gone) && gone.code).toBe("NOT_FOUND");
+		const [missing] = await safe(me.post.remove({ id: mine.id }));
+		expect(isDefinedError(missing) && missing.code).toBe("NOT_FOUND");
+	});
+
+	it("lets only the comment's author delete it, and recounts", async () => {
+		const other = await createUser("다른이");
+		const theirs = await clientAs(other).post.comment({ postId: "question", body: "남의 댓글" });
+		const mine = await clientAs(meId).post.comment({ postId: "question", body: "내 댓글" });
+		const [notMine] = await safe(
+			clientAs(meId).post.removeComment({ postId: "question", id: theirs.id }),
+		);
+		expect(isDefinedError(notMine) && notMine.code).toBe("NOT_AUTHOR");
+
+		await clientAs(meId).post.removeComment({ postId: "question", id: mine.id });
+		const { post, comments } = await clientAs(meId).post.get({ id: "question" });
+		expect(comments.map((c) => c.body)).toEqual(["남의 댓글"]);
+		expect(post.commentCount).toBe(1);
+	});
 });
