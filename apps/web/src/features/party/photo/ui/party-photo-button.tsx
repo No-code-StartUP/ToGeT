@@ -32,7 +32,7 @@ export function PartyPhotoButton({ partyId }: { partyId: string }) {
 				type="button"
 				disabled={add.isPending}
 				onClick={() => fileInput.current?.click()}
-				className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-card text-xs leading-[17px] text-muted-foreground disabled:opacity-50"
+				className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-card text-xs leading-[17px] text-muted-foreground disabled:opacity-50"
 			>
 				{add.isPending ? (
 					<Loader2 className="size-5 animate-spin" aria-hidden />
