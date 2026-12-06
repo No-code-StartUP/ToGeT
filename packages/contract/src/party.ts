@@ -113,6 +113,23 @@ export const partyDetailSchema = z.object({
 	meetingPoint: z.string().nullable(),
 	/** 만날 곳이 정해져 있지만 아직 볼 수 없으면 true. */
 	meetingPointLocked: z.boolean(),
+	/**
+	 * 이 모임장이 전에 연, 이미 끝난 모임. `count`는 전체 횟수, `recent`는 최근 것부터 5개이고
+	 * `round`는 그 모임이 몇 번째(1부터)였는지입니다.
+	 */
+	hostHistory: z.object({
+		count: z.number().int().min(0),
+		recent: z.array(
+			z.object({
+				id: z.string(),
+				round: z.number().int().min(1),
+				title: z.string(),
+				place: z.string(),
+				startsAt: z.iso.datetime(),
+				memberCount: z.number().int(),
+			}),
+		),
+	}),
 });
 
 export type PartyDetail = z.infer<typeof partyDetailSchema>;

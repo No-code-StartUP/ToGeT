@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { publicRecords } from "../attendance";
 import { type Db, schema } from "../db";
 import { describeAccess, distanceMetersSql, facilityLabel } from "../geo";
@@ -30,7 +30,7 @@ type MyRole = "host" | "member" | "pending" | "rejected" | "none";
 async function partyDetail(db: Db, userId: string, id: string) {
 	const [party] = await selectParties(db).where(eq(parties.id, id));
 	if (!party) return null;
-	const [members, facility, [request], [secret]] = await Promise.all([
+	const [members, facility, [request], [secret], history] = await Promise.all([
 		db
 			.select({ id: profiles.id, nickname: profiles.nickname })
 			.from(partyMembers)
@@ -43,6 +43,7 @@ async function partyDetail(db: Db, userId: string, id: string) {
 			.from(partyRequests)
 			.where(and(eq(partyRequests.partyId, id), eq(partyRequests.userId, userId))),
 		db.select({ meetingPoint: parties.meetingPoint }).from(parties).where(eq(parties.id, id)),
+		hostHistory(db, party.hostId, id),
 	]);
 	const myRole: MyRole =
 		party.hostId === userId
@@ -70,6 +71,34 @@ async function partyDetail(db: Db, userId: string, id: string) {
 		isFull: party.memberCount >= party.capacity,
 		meetingPoint: canSee ? meetingPoint : null,
 		meetingPointLocked: !canSee && meetingPoint !== null,
+		hostHistory: history,
+	};
+}
+
+/** 모임장이 전에 연, 이미 끝난 모임 수와 최근 5개(몇 번째 모임이었는지 포함). */
+async function hostHistory(db: Db, hostId: string, exceptId: string) {
+	const ended = and(
+		eq(parties.hostId, hostId),
+		lte(parties.endsAt, sql`now()`),
+		ne(parties.id, exceptId),
+	);
+	const rows = await db
+		.select({
+			id: parties.id,
+			title: parties.title,
+			place: parties.place,
+			startsAt: parties.startsAt,
+			memberCount: parties.memberCount,
+			round: sql<number>`(row_number() over (order by ${parties.startsAt}))::int`,
+			count: sql<number>`(count(*) over ())::int`,
+		})
+		.from(parties)
+		.where(ended)
+		.orderBy(desc(parties.startsAt))
+		.limit(5);
+	return {
+		count: rows[0]?.count ?? 0,
+		recent: rows.map(({ count: _, ...row }) => row),
 	};
 }
 

@@ -87,3 +87,18 @@ describe("my parties", () => {
 		expect(mine[0]).toMatchObject({ hostName: "나", title: "이른" });
 	});
 });
+
+describe("host history on the party detail", () => {
+	it("counts the host's earlier finished parties with their round, newest first", async () => {
+		const { hostHistory } = await clientAs(meId).party.get({ id: "joined" });
+		expect(hostHistory.count).toBe(2);
+		expect(hostHistory.recent.map((p) => [p.id, p.round])).toEqual([
+			["past-ask", 2],
+			["past", 1],
+		]);
+		expect((await clientAs(otherId).party.get({ id: "host-soon" })).hostHistory).toEqual({
+			count: 0,
+			recent: [],
+		});
+	});
+});

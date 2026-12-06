@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { ChatRoomRow, useChatRoomsQuery } from "@/entities/chat";
 import { FacilityInfo } from "@/entities/facility";
 import {
+	formatPartyDay,
 	formatPartySchedule,
 	type PartyDetail,
 	partyCategoryLabels,
@@ -160,12 +161,64 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 				)}
 			</Section>
 
+			<HostHistory history={detail.hostHistory} hostName={party.hostName} />
+
 			{facility && (
 				<Section title="모임 장소">
 					<FacilityInfo facility={facility} />
 				</Section>
 			)}
 		</div>
+	);
+}
+
+/** 모임장이 전에 연 모임. 처음 여는 모임장이면 그렇다고 알려줍니다. */
+function HostHistory({
+	history,
+	hostName,
+}: {
+	history: PartyDetail["hostHistory"];
+	hostName: string;
+}) {
+	const { push } = useFlow();
+	if (history.count === 0) {
+		return (
+			<Section title="모임장의 지난 모임">
+				<p className="rounded-2xl bg-card p-4 text-sm leading-5 text-muted-foreground">
+					{hostName} 님이 처음 여는 모임이에요.
+				</p>
+			</Section>
+		);
+	}
+	return (
+		<Section title={`모임장이 연 지난 모임 ${history.count}회`}>
+			<ul className="flex flex-col rounded-2xl bg-card px-4 py-1">
+				{history.recent.map((past) => (
+					<li key={past.id} className="border-b border-border last:border-b-0">
+						<button
+							type="button"
+							onClick={() => push("PartyDetailPage", { partyId: past.id })}
+							className="flex w-full items-center gap-3 py-3 text-left"
+						>
+							<span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs leading-[17px] font-bold">
+								{past.round}회차
+							</span>
+							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span className="truncate text-sm leading-5 font-medium">{past.title}</span>
+								<span className="truncate text-xs leading-[17px] text-muted-foreground">
+									{formatPartyDay(past.startsAt)} · {past.memberCount}명 함께 · {past.place}
+								</span>
+							</span>
+							<ChevronRight
+								className="size-4 shrink-0 text-muted-foreground"
+								strokeWidth={1.8}
+								aria-hidden
+							/>
+						</button>
+					</li>
+				))}
+			</ul>
+		</Section>
 	);
 }
 
