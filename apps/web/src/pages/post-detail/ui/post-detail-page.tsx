@@ -2,6 +2,7 @@ import { AppScreen } from "@stackflow/plugin-basic-ui";
 import type { ActivityComponentType } from "@stackflow/react";
 import { useFlow } from "@stackflow/react";
 import { ChevronLeft } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { postCategoryLabels, usePostQuery } from "@/entities/post";
 import { CommentComposer } from "@/features/post/comment";
 import { LikeButton } from "@/features/post/like";
@@ -11,6 +12,20 @@ import { Skeleton } from "@/shared/ui";
 export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params }) => {
 	const { pop } = useFlow();
 	const { data, isPending, isError } = usePostQuery(params.postId);
+	const scrollRef = useRef<HTMLDivElement>(null);
+	const commentCount = data?.comments.length;
+	const shownCount = useRef<number | undefined>(undefined);
+	// 댓글이 늘면(내가 방금 단 댓글) 맨 아래로 내려 새 댓글이 보이게 합니다. 처음 열 때는 그대로 둡니다.
+	useEffect(() => {
+		if (
+			shownCount.current !== undefined &&
+			commentCount !== undefined &&
+			commentCount > shownCount.current
+		) {
+			scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+		}
+		shownCount.current = commentCount;
+	}, [commentCount]);
 
 	return (
 		<AppScreen backgroundColor="var(--background)">
@@ -32,7 +47,10 @@ export const PostDetailPage: ActivityComponentType<"PostDetailPage"> = ({ params
 					</p>
 				) : (
 					<>
-						<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+						<div
+							ref={scrollRef}
+							className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5"
+						>
 							<article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
 								<span className="text-[11px] leading-[15px] font-bold text-brand/50">
 									{postCategoryLabels[data.post.category]}

@@ -38,7 +38,14 @@ export function PostWriteForm({ header, onWritten }: PostWriteFormProps) {
 	return (
 		<form
 			noValidate
-			onSubmit={handleSubmit((input) => mutate(input))}
+			onSubmit={handleSubmit(
+				(input) => mutate(input),
+				// 폰에서는 키보드에 가려 위쪽 오류 문구가 안 보일 수 있어서 토스트로도 알립니다.
+				(invalid) => {
+					const first = invalid.category ?? invalid.title ?? invalid.body;
+					if (first?.message) toast.error(first.message);
+				},
+			)}
 			className="flex h-full flex-col"
 		>
 			<div className="relative flex flex-1 flex-col gap-5 overflow-y-auto p-5">
