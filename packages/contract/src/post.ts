@@ -47,6 +47,13 @@ export const postSortSchema = z.enum(["latest", "likes", "comments"]);
 export type PostSort = z.infer<typeof postSortSchema>;
 
 const postNotFound = { NOT_FOUND: { message: "Post not found" } };
+/** 글·댓글을 고치거나 지울 수 있는 사람은 쓴 사람뿐입니다. */
+const authorOnly = {
+	...postNotFound,
+	NOT_AUTHOR: { status: 403, message: "Only the author can do this" },
+} as const;
+
+export const postUpdateInputSchema = postCreateInputSchema.extend({ id: z.string() });
 
 export const postContract = {
 	list: oc
@@ -80,6 +87,29 @@ export const postContract = {
 		.errors(postNotFound)
 		.input(commentCreateInputSchema)
 		.output(commentSchema),
+	/** 내 글 고치기(분류·제목·내용). */
+	update: oc
+		.route({ method: "PATCH", path: "/posts/{id}", summary: "Edit my post", tags: ["posts"] })
+		.errors(authorOnly)
+		.input(postUpdateInputSchema)
+		.output(postSchema),
+	/** 내 글 지우기. 댓글과 공감도 함께 지워집니다. */
+	remove: oc
+		.route({ method: "DELETE", path: "/posts/{id}", summary: "Delete my post", tags: ["posts"] })
+		.errors(authorOnly)
+		.input(z.object({ id: z.string() }))
+		.output(z.object({ id: z.string() })),
+	/** 내 댓글 지우기. */
+	removeComment: oc
+		.route({
+			method: "DELETE",
+			path: "/posts/{postId}/comments/{id}",
+			summary: "Delete my comment",
+			tags: ["posts"],
+		})
+		.errors(authorOnly)
+		.input(z.object({ postId: z.string(), id: z.string() }))
+		.output(z.object({ id: z.string() })),
 	/** 공감 누르기/취소(누를 때마다 바뀜). */
 	toggleLike: oc
 		.route({ method: "POST", path: "/posts/{id}/like", summary: "Like or unlike", tags: ["posts"] })

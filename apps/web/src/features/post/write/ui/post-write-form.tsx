@@ -5,7 +5,7 @@ import { type ReactNode, useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { type PostCategory, postCategoryLabels } from "@/entities/post";
+import { type Post, type PostCategory, postCategoryLabels } from "@/entities/post";
 import { orpc } from "@/shared/api";
 import { Button, Chip, Field, fieldInputClass, Textarea } from "@/shared/ui";
 
@@ -15,31 +15,45 @@ const categories = Object.entries(postCategoryLabels) as [PostCategory, string][
 type PostWriteFormProps = {
 	header: ReactNode;
 	onWritten: (postId: string) => void;
+	/** 있으면 이 글을 고칩니다. */
+	post?: Post;
 };
 
-/** 커뮤니티 글쓰기: 분류, 제목, 내용. */
-export function PostWriteForm({ header, onWritten }: PostWriteFormProps) {
+/** 커뮤니티 글쓰기와 내 글 고치기: 분류, 제목, 내용. */
+export function PostWriteForm({ header, onWritten, post }: PostWriteFormProps) {
 	const ids = useId();
 	const { register, control, handleSubmit, formState } = useForm<PostInput>({
 		resolver: zodResolver(postCreateInputSchema),
-		defaultValues: { title: "", body: "" },
+		defaultValues: post
+			? { category: post.category, title: post.title, body: post.body }
+			: { title: "", body: "" },
 	});
-	const { mutate, isPending } = useMutation(
+	const create = useMutation(
 		orpc.post.create.mutationOptions({
-			onSuccess: (post) => {
+			onSuccess: (created) => {
 				toast.success("글을 올렸어요");
-				onWritten(post.id);
+				onWritten(created.id);
 			},
 			onError: () => toast.error("글을 올리지 못했어요. 잠시 후 다시 시도해주세요."),
 		}),
 	);
+	const update = useMutation(
+		orpc.post.update.mutationOptions({
+			onSuccess: (updated) => {
+				toast.success("글을 고쳤어요");
+				onWritten(updated.id);
+			},
+			onError: () => toast.error("글을 고치지 못했어요. 잠시 후 다시 시도해주세요."),
+		}),
+	);
+	const isPending = create.isPending || update.isPending;
 	const { errors } = formState;
 
 	return (
 		<form
 			noValidate
 			onSubmit={handleSubmit(
-				(input) => mutate(input),
+				(input) => (post ? update.mutate({ ...input, id: post.id }) : create.mutate(input)),
 				// 폰에서는 키보드에 가려 위쪽 오류 문구가 안 보일 수 있어서 토스트로도 알립니다.
 				(invalid) => {
 					const first = invalid.category ?? invalid.title ?? invalid.body;
@@ -94,7 +108,7 @@ export function PostWriteForm({ header, onWritten }: PostWriteFormProps) {
 			</div>
 			<div className="shrink-0 bg-card p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
 				<Button type="submit" variant="brand" size="cta" disabled={isPending}>
-					{isPending ? "올리는 중…" : "글 올리기"}
+					{post ? (isPending ? "고치는 중…" : "수정 완료") : isPending ? "올리는 중…" : "글 올리기"}
 				</Button>
 			</div>
 		</form>

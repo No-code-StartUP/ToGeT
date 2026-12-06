@@ -12,6 +12,7 @@ import { PartyDetailPage } from "@/pages/party-detail";
 import { PartyFeedbackPage } from "@/pages/party-feedback";
 import { PostCreatePage } from "@/pages/post-create";
 import { PostDetailPage } from "@/pages/post-detail";
+import { PostEditPage } from "@/pages/post-edit";
 import { RecordsPage } from "@/pages/records";
 import { config } from "./config";
 
@@ -26,6 +27,7 @@ export const { Stack } = stackflow({
 		PartyFeedbackPage,
 		PostCreatePage,
 		PostDetailPage,
+		PostEditPage,
 		ChatPage,
 		ChatListPage,
 		GroupChatPage,

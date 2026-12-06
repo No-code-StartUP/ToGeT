@@ -98,6 +98,7 @@ export {
 	postCreateInputSchema,
 	postSchema,
 	postSortSchema,
+	postUpdateInputSchema,
 } from "./post";
 export { type Profile, profileSchema } from "./profile";
 export {
