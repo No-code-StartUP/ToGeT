@@ -53,6 +53,13 @@ describe("공공데이터 Open API", () => {
 
 	it("accepts items as a list or wrapped in item, and reports API errors", () => {
 		expect(readApiPage(page([item], 1)).items).toHaveLength(1);
+		// 실제 응답은 response로 감싸지 않고 header·body가 바로 옵니다.
+		expect(
+			readApiPage({
+				header: { resultCode: "00" },
+				body: { items: { item: [item] }, totalCount: 7 },
+			}).total,
+		).toBe(7);
 		expect(
 			readApiPage({ response: { header: { resultCode: "00" }, body: { items: { item: [item] } } } })
 				.items,

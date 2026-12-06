@@ -42,28 +42,28 @@ export function apiItemToRaw(item: Record<string, unknown>): RawFacilityRow {
 	return row;
 }
 
-type ApiPage = {
-	response?: {
-		header?: { resultCode?: string; resultMsg?: string };
-		body?: {
-			items?: Record<string, unknown>[] | { item?: Record<string, unknown>[] };
-			totalCount?: number | string;
-		};
+type ApiBody = {
+	header?: { resultCode?: string; resultMsg?: string };
+	body?: {
+		items?: Record<string, unknown>[] | { item?: Record<string, unknown>[] };
+		totalCount?: number | string;
 	};
 };
+/** 실제 응답은 `{ header, body }`이고, 명세 예시는 `{ response: { header, body } }`라 둘 다 받습니다. */
+type ApiPage = ApiBody & { response?: ApiBody };
 
 /** 응답 한 쪽에서 시설 목록과 전체 건수를 꺼냅니다. 오류 응답이면 이유와 함께 throw합니다. */
 export function readApiPage(json: unknown): { items: Record<string, unknown>[]; total: number } {
-	const page = json as ApiPage;
-	const code = page.response?.header?.resultCode;
+	const page = (json as ApiPage).response ?? (json as ApiPage);
+	const code = page.header?.resultCode;
 	if (code !== "00") {
 		const reason =
-			page.response?.header?.resultMsg ?? JSON.stringify(json).slice(0, 200).replace(/\s+/g, " ");
+			page.header?.resultMsg ?? JSON.stringify(json).slice(0, 200).replace(/\s+/g, " ");
 		throw new Error(`공공데이터 API 오류(${code ?? "응답 형식 다름"}): ${reason}`);
 	}
-	const raw = page.response?.body?.items;
+	const raw = page.body?.items;
 	const items = Array.isArray(raw) ? raw : (raw?.item ?? []);
-	return { items, total: Number(page.response?.body?.totalCount ?? 0) };
+	return { items, total: Number(page.body?.totalCount ?? 0) };
 }
 
 /** 전체 시설을 1,000건씩 나눠 받습니다. */
