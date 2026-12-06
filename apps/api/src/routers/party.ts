@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, getTableColumns, gt, isNull, lte, or, sql } from "drizzle-orm";
 import { publicRecords } from "../attendance";
 import { type Db, schema } from "../db";
-import { distanceMetersSql, facilityLabel } from "../geo";
+import { describeAccess, distanceMetersSql, facilityLabel } from "../geo";
 import { authed } from "../orpc";
 import { findFacility } from "./facility";
 import { myPlace } from "./profile";
@@ -161,7 +161,11 @@ export const partyRouter = {
 			// 다가오는 모임을 가까운 일정부터.
 			soonest: [asc(parties.startsAt)],
 		}[input.sort];
-		return selectParties(context.db)
+		const { meetingPoint: _, ...columns } = getTableColumns(parties);
+		const rows = await context.db
+			.select({ ...columns, hostName: profiles.nickname, distance })
+			.from(parties)
+			.innerJoin(profiles, eq(parties.hostId, profiles.id))
 			.leftJoin(facilities, eq(parties.facilityId, facilities.id))
 			.where(
 				and(
@@ -172,6 +176,10 @@ export const partyRouter = {
 				),
 			)
 			.orderBy(...order);
+		return rows.map(({ distance: meters, ...party }) => ({
+			...party,
+			access: meters === null ? null : describeAccess(meters),
+		}));
 	}),
 
 	get: authed.party.get.handler(async ({ context, input, errors }) => {

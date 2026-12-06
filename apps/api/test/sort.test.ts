@@ -95,6 +95,11 @@ describe("sorting lists", () => {
 		expect(await ids()).toEqual(["soon", "next-week", "tomorrow"]);
 		expect(await ids("nearby")).toEqual(["next-week", "tomorrow", "soon"]);
 		expect(await ids("soonest")).toEqual(["soon", "tomorrow", "next-week"]);
+
+		// 카드에 보여줄 거리: 시설이 있으면 "도보 N분"/"N.Nkm", 없으면 null.
+		const list = await me.list({ sort: "soonest" });
+		expect(list[0]?.access).toBeNull();
+		expect(list[1]?.access).toMatch(/^(도보 \d+분|\d+\.\dkm)$/);
 	});
 
 	it("sorts posts by newest, likes or comments", async () => {

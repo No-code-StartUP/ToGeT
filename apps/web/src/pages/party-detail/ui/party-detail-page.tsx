@@ -76,6 +76,9 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 				<h2 className="text-xl leading-[29px] font-bold [overflow-wrap:anywhere]">{party.title}</h2>
 				<p className="text-[13px] leading-[18px] text-muted-foreground">
 					{formatPartySchedule(party)} · {party.place}
+					{facility && (
+						<span className="font-medium text-foreground/70"> · 내 장소에서 {facility.access}</span>
+					)}
 				</p>
 				{party.description && (
 					<p className="text-sm leading-[22px] whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">
@@ -107,7 +110,10 @@ function PartyBody({ detail }: { detail: PartyDetail }) {
 								: "rounded-2xl bg-card p-4 text-sm leading-5 text-muted-foreground"
 						}
 					>
-						{meetingPoint ?? "참여가 확정되면 보여요"}
+						{meetingPoint ??
+							(facility
+								? `${facility.venue} 안에서 만나요 (내 장소에서 ${facility.access}). 정확한 위치는 참여가 확정되면 보여요.`
+								: "참여가 확정되면 보여요")}
 					</p>
 				</Section>
 			)}

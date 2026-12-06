@@ -45,6 +45,14 @@ export const partySchema = z.object({
 
 export type Party = z.infer<typeof partySchema>;
 
+/** 홈 목록의 모임 하나. 내 장소에서 모임 시설까지의 거리를 함께 줍니다. */
+export const partyListItemSchema = partySchema.extend({
+	/** "도보 6분" 또는 "3.2km". 시설이 없는 모임은 null. */
+	access: z.string().nullable(),
+});
+
+export type PartyListItem = z.infer<typeof partyListItemSchema>;
+
 /** 모임 글 등록 입력. 웹 폼도 이 스키마로 검증합니다. */
 export const partyCreateInputSchema = partySchema
 	.pick({
@@ -130,7 +138,7 @@ export const partyContract = {
 				sort: partySortSchema.default("latest"),
 			}),
 		)
-		.output(z.array(partySchema)),
+		.output(z.array(partyListItemSchema)),
 	create: oc
 		.route({ method: "POST", path: "/parties", summary: "Create a party", tags: ["parties"] })
 		.errors({ NOT_FOUND: { message: "Facility not found" } })
